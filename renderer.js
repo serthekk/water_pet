@@ -209,7 +209,10 @@
   function drawKitten(pose, frame, opts) {
     const k = look.kitten;
     window.__kitten = null;
-    if (!k || opts.spot) return;
+    window.__friend = null;
+    if (opts.spot) return;
+    if (look.friend && window.Friends && window.Friends.FRIENDS[look.friend]) return drawFriend(look.friend, pose, frame);
+    if (!k) return;
     let kp = 'sit';
     let kf = frame === 'blink' ? 'blink' : frame === 'squint' ? 'squint' : 'sit';
     let room = 8 * CELL; // left of the sitting cat
@@ -229,6 +232,25 @@
       g.fillRect(x0 + (x - bb.x) * kc, y0 + (y - bb.y) * kc, kc, kc);
     }));
     window.__kitten = { pose: kp, kc, x: x0, w: bb.w * kc }; // selftest
+  }
+
+  // Her friend (Shop): in the same free space to her left, blinking when she blinks and
+  // sleeping (eyes closed) when she sleeps. Not part of her hit area.
+  function drawFriend(id, pose, frame) {
+    if (['walk', 'crouch', 'pounce'].includes(pose)) return;
+    const { w, h } = window.Friends.size(id);
+    const room = (pose === 'sleep' ? 5 : 8) * CELL - 2;
+    let fc = Math.max(2, Math.round(CELL / 3));
+    while (fc > 2 && w * fc > room) fc -= 1;
+    if (w * fc > room) return;
+    const closed = pose === 'sleep' || frame === 'blink' || frame === 'squint';
+    const x0 = Math.round(room - w * fc);
+    const y0 = cat.height - h * fc;
+    for (const [x, y, col] of window.Friends.cells(id, closed)) {
+      g.fillStyle = col;
+      g.fillRect(x0 + x * fc, y0 + y * fc, fc, fc);
+    }
+    window.__friend = { id, fc, x: x0, w: w * fc, closed }; // selftest
   }
 
   function stopFrames() {
@@ -339,6 +361,9 @@
     knead: Array.from({ length: 32 }, (_, i) => ['knead', i % 2 ? 'b' : 'a', 320]), // ~10 s
     chomp: [['yawn', 'yawn', 150], ['sit', 'squint', 150], ['yawn', 'yawn', 150], ['sit', 'squint', 150], ['yawn', 'yawn', 150], ['sit', 'squint', 900]],
     tailcurl: [['sit', 'wag', 600], ['sit', 'sit', 450], ['sit', 'wag', 900], ['sit', 'sit', 300], ['sit', 'wag', 400], ['sit', 'sit', 200]],
+    // new moves: a contented loaf (paws tucked in), and a little wave hello
+    loaf: [['loaf', 'open', 900], ['loaf', 'a', 2200], ['loaf', 'b', 300], ['loaf', 'a', 2200], ['sit', 'blink', 200]],
+    wave: [['wave', 'a', 260], ['wave', 'b', 260], ['wave', 'a', 260], ['wave', 'b', 260], ['wave', 'a', 400], ['sit', 'squint', 400]],
   };
   function playAnim(name, a = {}) {
     let steps = ANIMS[name];

@@ -47,9 +47,11 @@ private val ANIMS: Map<String, List<Step>> = mapOf(
     "knead" to List(10) { Step("knead", if (it % 2 == 1) "b" else "a", 320) },
     "chomp" to listOf(Step("yawn", "yawn", 150), Step("sit", "squint", 150), Step("yawn", "yawn", 150), Step("sit", "squint", 150), Step("yawn", "yawn", 150), Step("sit", "squint", 900)),
     "tailcurl" to listOf(Step("sit", "wag", 600), Step("sit", "sit", 450), Step("sit", "wag", 900), Step("sit", "sit", 300), Step("sit", "wag", 400), Step("sit", "sit", 200)),
+    "loaf" to listOf(Step("loaf", "open", 900), Step("loaf", "a", 2200), Step("loaf", "b", 300), Step("loaf", "a", 2200), Step("sit", "blink", 200)),
+    "wave" to listOf(Step("wave", "a", 260), Step("wave", "b", 260), Step("wave", "a", 260), Step("wave", "b", 260), Step("wave", "a", 400), Step("sit", "squint", 400)),
 )
 /** main.js IDLE_ANIMS: what she does now and then on her own. */
-private val IDLE_MOVES = listOf("stretch", "scratch", "yawn", "groom", "look", "tailcurl")
+private val IDLE_MOVES = listOf("stretch", "scratch", "yawn", "groom", "look", "tailcurl", "loaf", "wave")
 
 /**
  * main.js catMood(): today's drinks against the time of day over her waking hours.

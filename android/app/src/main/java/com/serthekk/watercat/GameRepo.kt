@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * The game, on top of GameDb: goals, rewards, the wallet and the care streak. Applies
@@ -26,10 +28,15 @@ class GameRepo private constructor(private val ctx: Context) {
     init {
         scope.launch {
             ensureStarterPlan()
+            lock.withLock { checkFriends() } // e.g. a 7-day streak from before friends existed
             // cups logged here, undone, or synced from the computer -> glass rewards + water goal
             store.state.map { s -> recentDays().map { d -> Triple(d, s.total(d), s.goalOn(d, today())) } }
                 .distinctUntilChanged()
                 .collect { days -> for ((d, cups, goal) in days) syncWater(d, cups, goal) }
+        }
+        // friends from the computer (synced as "friends"): merged with the ones she met here
+        scope.launch {
+            store.state.map { it.friendsJson }.distinctUntilChanged().collect { json -> if (json.isNotEmpty()) lock.withLock { pullFriends(json) } }
         }
     }
 
@@ -46,6 +53,10 @@ class GameRepo private constructor(private val ctx: Context) {
     val decor: Flow<Set<String>> = db.meta().observe(DECOR).map { v -> v?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet() }
     val latestTrip: Flow<Adventures.Trip?> = db.adventures().observeLatest().map { it?.trip() }
     val journal: Flow<List<Adventures.Trip>> = db.adventures().observeClaimed().map { l -> l.map { it.trip() } }
+    /** The friend living in her garden ("" = none). */
+    val companion: Flow<String> = db.meta().observe(COMPANION).map { it ?: "" }
+    /** Friends whose "new friend!" hello was already shown. */
+    val greeted: Flow<Set<String>> = db.meta().observe(GREETED).map { v -> v?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet() }
 
     fun streak(today: String): Flow<GameRules.Streak> =
         combine(db.ledger().observeActiveDays(), db.meta().observe(BEST)) { days, best ->
@@ -125,19 +136,24 @@ class GameRepo private constructor(private val ctx: Context) {
         val s = GameRules.careStreak(activeDays, date, best)
         if (s.best > best) db.meta().put(MetaEntity(BEST, s.best.toString()))
         GameRules.milestoneReward(s.current, date)?.let { db.ledger().insert(LedgerEntity.of(it)) }
+        checkFriends()
     }
 
     // --- adventures (step 5) ---------------------------------------------------------
-    /** Sends her exploring, if today's bar is full and she hasn't been out today. */
-    suspend fun startAdventure(): Adventures.Trip? = lock.withLock {
+    /** Sends her exploring to [area] (Adventures.PLACES), if today's bar is full, she hasn't been out today and she's grown enough for it. */
+    suspend fun startAdventure(area: String = "garden"): Adventures.Trip? = lock.withLock {
         val now = System.currentTimeMillis()
         val today = today()
         val sips = db.ledger().sipsOn(today)
         val latest = db.adventures().latest()?.trip()
         if (Adventures.status(sips, today, latest?.takeIf { it.date == today || !it.claimed }, now) != Adventures.Status.Ready) return@withLock null
+        val place = Adventures.place(area)
+        val stage = Growth.stage(PetStats.ageDays(db.meta().get(ADOPTED) ?: today, today), db.ledger().sipsTotal())
+        if (stage.index < place.minStage) return@withLock null
         val seed = now xor (now ushr 7)
-        val story = Adventures.pickStory(seed, db.adventures().recentStories().reversed())
-        val e = AdventureEntity(date = today, startedAt = now, returnsAt = now + Adventures.TRIP_MS, storyId = story.id, treats = Adventures.treatsFor(seed))
+        val visits = db.adventures().allStories().count { Adventures.areaOf(it) == place.id }
+        val story = Adventures.pickStory(seed, db.adventures().recentStories().reversed(), place.id, visits, friendsMet())
+        val e = AdventureEntity(date = today, startedAt = now, returnsAt = now + place.tripMs, storyId = story.id, treats = Adventures.treatsFor(seed, place.id))
         val id = db.adventures().insert(e)
         store.update { it.copy(adventureBackAt = e.returnsAt) }
         Scheduler.scheduleAdventureBack(ctx)
@@ -149,8 +165,10 @@ class GameRepo private constructor(private val ctx: Context) {
         if (System.currentTimeMillis() < trip.returnsAt) return@withLock false
         if (db.adventures().claim(trip.id, System.currentTimeMillis()) == 0) return@withLock false
         db.ledger().insert(LedgerEntity.of(Adventures.reward(trip)))
-        val souvenir = Adventures.STORIES.first { it.id == trip.storyId }.souvenir
-        db.inventory().insert(InventoryEntity("souvenir:${souvenir.id}", "adventure"))
+        val story = Adventures.story(trip.storyId)
+        db.inventory().insert(InventoryEntity("souvenir:${story.souvenir.id}", "adventure"))
+        story.friend?.let { db.inventory().insert(InventoryEntity("friend:$it", "adventure")) }
+        checkFriends()
         store.update { it.copy(adventureBackAt = 0) }
         Scheduler.scheduleAdventureBack(ctx)
         Notifications.cancelAdventure(ctx)
@@ -164,6 +182,62 @@ class GameRepo private constructor(private val ctx: Context) {
         val cur = db.meta().get(DECOR)?.split(',')?.filter { it.isNotBlank() }?.toMutableSet() ?: mutableSetOf()
         if (placed) cur += id else cur -= id
         db.meta().put(MetaEntity(DECOR, cur.sorted().joinToString(",")))
+        checkFriends()
+    }
+
+    // --- friends ---------------------------------------------------------------------
+    private suspend fun friendsMet(): Set<String> =
+        db.inventory().all().map { it.itemId }.filter { it.startsWith("friend:") }.map { it.removePrefix("friend:") }.toSet()
+
+    /** Friends whose conditions are now met move in (call inside the lock). */
+    private suspend fun checkFriends() {
+        val claimed = db.adventures().claimedStories()
+        val facts = Friends.Facts(
+            visits = claimed.groupingBy { Adventures.areaOf(it) }.eachCount(), adventures = claimed.size,
+            bestStreak = db.meta().get(BEST)?.toIntOrNull() ?: 0,
+            feeder = db.meta().get(DECOR)?.split(',')?.contains("feeder") == true,
+        )
+        for (id in Friends.earned(facts)) db.inventory().insert(InventoryEntity("friend:$id", "friend"))
+        pushFriends()
+    }
+
+    /** The friends she met here + her companion -> the synced field (only when it changed). Inside the lock. */
+    private suspend fun pushFriends() {
+        val met = friendsMet().sorted()
+        val companion = db.meta().get(COMPANION) ?: ""
+        val cur = store.now.friendsJson
+        if (cur.isEmpty() && met.isEmpty()) return
+        val curO = runCatching { JSONObject(cur) }.getOrNull()
+        val curMet = curO?.optJSONArray("met")?.let { a -> (0 until a.length()).map { a.optString(it) }.sorted() }
+        if (curMet == met && curO.optString("companion") == companion) return
+        val want = JSONObject().put("met", JSONArray(met)).put("companion", companion).toString()
+        store.edit("friends") { it.copy(friendsJson = want) }
+        SyncWorker.syncSoon(ctx)
+    }
+
+    /** Friends from the computer: they move in here too (never removed); her companion choice follows. Inside the lock. */
+    private suspend fun pullFriends(json: String) {
+        val o = runCatching { JSONObject(json) }.getOrNull() ?: return
+        val met = o.optJSONArray("met")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().filter { Friends.byId(it) != null }
+        for (id in met) db.inventory().insert(InventoryEntity("friend:$id", "desktop"))
+        val c = o.optString("companion")
+        if ((c.isEmpty() || c in friendsMet()) && c != (db.meta().get(COMPANION) ?: "")) db.meta().put(MetaEntity(COMPANION, c))
+        pushFriends() // the computer gets ours too, if we know more
+    }
+
+    /** Brings a friend into the garden ("" = nobody). Only friends she has met. */
+    suspend fun setCompanion(id: String) = lock.withLock {
+        if (id.isEmpty() || id in friendsMet()) db.meta().put(MetaEntity(COMPANION, id))
+        pushFriends()
+    }
+
+    /** The "new friend!" hello was shown; the first friend also moves straight into the garden. */
+    suspend fun greetFriend(id: String) = lock.withLock {
+        val cur = db.meta().get(GREETED)?.split(',')?.filter { it.isNotBlank() }?.toMutableSet() ?: mutableSetOf()
+        cur += id
+        db.meta().put(MetaEntity(GREETED, cur.sorted().joinToString(",")))
+        if (db.meta().get(COMPANION).isNullOrEmpty() && id in friendsMet()) db.meta().put(MetaEntity(COMPANION, id))
+        pushFriends()
     }
 
     suspend fun adoptedOn(): String = db.meta().get(ADOPTED) ?: today()
@@ -173,6 +247,8 @@ class GameRepo private constructor(private val ctx: Context) {
         private const val ADOPTED = "adoptedOn"
         private const val BEST = "bestCareStreak"
         private const val DECOR = "decor"
+        private const val COMPANION = "companion"
+        private const val GREETED = "friendsGreeted"
 
         @Volatile private var instance: GameRepo? = null
         fun get(ctx: Context): GameRepo = instance ?: synchronized(this) { instance ?: GameRepo(ctx.applicationContext).also { instance = it } }

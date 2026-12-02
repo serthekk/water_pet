@@ -378,9 +378,18 @@ class SpriteData(json: JSONObject) {
             if (on("crown")) stamp(itemGrids.getValue("crown"), colorsOf("crown"), jsRound(hx - 3), (hy - 3).toInt())
             if (on("goldcrown")) stamp(itemGrids.getValue("goldcrown"), colorsOf("goldcrown"), jsRound(hx - 3), (hy - 4).toInt())
             if (on("flowercrown")) stamp(itemGrids.getValue("flowercrown"), colorsOf("flowercrown"), jsRound(hx - 4), (hy - 2).toInt())
+            // newer head items: a front grid and a side one ("<id>Side"), offsets from the head anchor
+            val side = a.eyesSide != "front"
+            fun headItem(id: String, front: DoubleArray, sideAt: DoubleArray) {
+                val (dx, dy) = if (side) sideAt else front
+                stamp(itemGrids.getValue(if (side) "${id}Side" else id), colorsOf(id), jsRound(hx + dx), (hy + dy).toInt())
+            }
+            if (on("beanie")) headItem("beanie", doubleArrayOf(-5.5, -5.0), doubleArrayOf(-3.5, -3.0))
+            if (on("antlers")) headItem("antlers", doubleArrayOf(-7.5, -7.0), doubleArrayOf(-4.5, -7.0))
+            if (on("headphones")) headItem("headphones", doubleArrayOf(-6.5, -5.0), doubleArrayOf(-3.5, -4.0))
             val s = o.seasonal?.takeIf { seasonal[it]?.slot == "head" }
             if (s != null) {
-                val grid = itemGrids.getValue(seasonalGrid.getValue(s))
+                val grid = (if (side) itemGrids[seasonalGrid.getValue(s) + "Side"] else null) ?: itemGrids.getValue(seasonalGrid.getValue(s)) // a side view if it has one
                 stamp(grid, seasonal.getValue(s).colors, jsRound(hx - (grid[0].length - 1) / 2.0), (hy - grid.size + 1).toInt())
             }
         }
@@ -460,6 +469,7 @@ class SpriteData(json: JSONObject) {
     fun seasonalFor(year: Int, month: Int, day: Int): String? {
         if (month == 11) return "santa"
         if (month == 1 && day in 7..14) return "heartpin"
+        if (month == 0 || month == 1) return "earmuffs"
         if ((month == 9 && day >= 24) || (month == 10 && day == 1)) return "witch"
         val e = easterSunday(year)
         val days = java.time.temporal.ChronoUnit.DAYS.between(e, java.time.LocalDate.of(year, month + 1, day))

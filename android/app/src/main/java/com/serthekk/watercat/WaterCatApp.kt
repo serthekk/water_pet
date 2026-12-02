@@ -11,5 +11,6 @@ class WaterCatApp : Application() {
         Scheduler.rescheduleAll(this)
         if (Store.get(this).now.paired) SyncWorker.schedulePeriodic(this)
         SyncNudges.watchWifi(this) // home Wi-Fi again -> sync a few seconds later
+        Widgets.watch(this) // home-screen widgets follow the cups, the cat and her trips
     }
 }

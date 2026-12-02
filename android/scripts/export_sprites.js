@@ -175,3 +175,22 @@ if (themesOut) {
   fs.writeFileSync(themesOut, JSON.stringify({ default: T.DEFAULT, themes, customKeys: T.CUSTOM_KEYS, customLabels: T.CUSTOM_LABELS }, null, 1));
   console.log(`${themesOut}: ${themes.length} themes`);
 }
+
+// friends.js (the unlockable friends' pixel art) -> assets/friends.json, next to the sprite data
+{
+  const ctx = { module: { exports: {} }, Object, Math, JSON };
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(DESKTOP, 'friends.js'), 'utf8'), ctx, { filename: 'friends.js' });
+  const F = ctx.module.exports;
+  const problems = F.validate();
+  if (problems.length) throw new Error('friends.js: ' + problems.join('; '));
+  const out = { _comment: 'Written by scripts/export_sprites.js from friends.js (desktop): edit that file, not this one.' };
+  for (const id of F.IDS) {
+    const f = F.FRIENDS[id];
+    out[id] = { scale: f.scale, lid: f.lid, colors: plain(f.colors), rows: plain(f.rows) };
+  }
+  const friendsOut = path.join(path.dirname(dataOut), 'friends.json');
+  fs.writeFileSync(friendsOut, JSON.stringify(out, null, 1));
+  console.log(`${friendsOut}: ${F.IDS.length} friends`);
+}

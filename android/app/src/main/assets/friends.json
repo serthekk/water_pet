@@ -1,0 +1,128 @@
+{
+ "_comment": "Written by scripts/export_sprites.js from friends.js (desktop): edit that file, not this one.",
+ "capybara": {
+  "scale": 0.62,
+  "lid": "B",
+  "colors": {
+   "K": "#3d2a1e",
+   "B": "#a8754a",
+   "D": "#8c5d38",
+   "E": "#1d1410",
+   "N": "#4a2f20",
+   "M": "#b98a5e",
+   "I": "#6e4630"
+  },
+  "rows": [
+   "..............KK......",
+   ".....KKKKKK..KIIK.....",
+   "...KKBBBBBBKKBBBKKK...",
+   "..KBBBBBBBBBBBBBBBBK..",
+   ".KBBBBBBBBBBBBBBBEBBK.",
+   ".KBBBBBBBBBBBBBBBBBBBK",
+   "KBBBBBBBBBBBBBBBBBBBNK",
+   "KBBBBBBBBBBBBBBBBBBMMK",
+   "KDBBBBBBBBBBBBBBBBKKK.",
+   "KDDBBBBBBBBBBBBBBDK...",
+   ".KDDDDDDDDDDDDDDDDK...",
+   ".KDK.KDK.....KDK.KDK..",
+   ".KKK.KKK.....KKK.KKK.."
+  ]
+ },
+ "chinchilla": {
+  "scale": 0.55,
+  "lid": "G",
+  "colors": {
+   "K": "#3a3a44",
+   "G": "#b9bcc8",
+   "L": "#e8eaf1",
+   "D": "#8f93a3",
+   "P": "#f2b8c6",
+   "E": "#15151a",
+   "W": "#ffffff",
+   "N": "#d98a9e"
+  },
+  "rows": [
+   "..KK.......KK....",
+   ".KPPK.....KPPK...",
+   ".KPPK.....KPPK...",
+   ".KPGKKKKKKKGPK...",
+   "..KGGGGGGGGGGK...",
+   ".KGGWEGGGGWEGGK..",
+   ".KGGEEGGGGEEGGK..",
+   ".KGGGGGNNGGGGGK..",
+   "..KGGGGLLGGGGK.KK",
+   ".KGGGLLLLLLGGGKDK",
+   ".KGGLLLLLLLLGGKDK",
+   ".KGGLLLLLLLLGGKDK",
+   "..KGGLLLLLLGGKDDK",
+   "...KKDKKKKDKKKKK."
+  ]
+ },
+ "cockatiel": {
+  "scale": 0.55,
+  "lid": "Y",
+  "colors": {
+   "K": "#3b3a40",
+   "G": "#a3a3ad",
+   "D": "#72727e",
+   "W": "#eeeef3",
+   "Y": "#f5d34a",
+   "O": "#f08a3a",
+   "E": "#15151a",
+   "B": "#d9c7b0",
+   "F": "#c99a8a"
+  },
+  "rows": [
+   "..KK..........",
+   ".KYYK.........",
+   "..KYYK........",
+   "...KYYYK......",
+   ".....KYYYYYK..",
+   "....KYYYYYYYK.",
+   "....KYYYYEYYBK",
+   "....KYYYOOYBBK",
+   "...KGYYYOOYKK.",
+   "..KGGGYYYYYK..",
+   "..KDGGGGGGGK..",
+   ".KDDWGGGGGGK..",
+   ".KDDWWGGGGGK..",
+   ".KDDDWGGGGGK..",
+   "KDDDDDGGGGK...",
+   "KDDKKGGGGK....",
+   "KDK..KFKFK....",
+   "KK...FF.FF...."
+  ]
+ },
+ "fatbirb": {
+  "scale": 0.55,
+  "lid": "B",
+  "colors": {
+   "K": "#2f2622",
+   "B": "#8a6248",
+   "D": "#6b4a36",
+   "L": "#f6e8cf",
+   "O": "#f2a65a",
+   "E": "#15151a",
+   "W": "#ffffff",
+   "Y": "#f0b840",
+   "F": "#e08a5a"
+  },
+  "rows": [
+   ".....KKKKKK.....",
+   "...KKBBBBBBKK...",
+   "..KBBBBBBBBBBK..",
+   ".KBBBBBBBBEWBBK.",
+   ".KBBBBBBBBEEBBBY",
+   "KBBBBBBBBBOOOOK.",
+   "KBDDDBBBBOOOOOK.",
+   "KBDDDDBBOOOOOOK.",
+   "KBBDDDDBOLLLLOK.",
+   "KBBBDDDBLLLLLLK.",
+   ".KBBBBBLLLLLLK..",
+   "..KBBBLLLLLLK...",
+   "...KKKKKKKKK....",
+   ".....F...F......",
+   "....FF..FF......"
+  ]
+ }
+}

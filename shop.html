@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">
+  <title>Shop</title>
+  <link rel="stylesheet" href="shop.css">
+</head>
+<body>
+  <header>
+    <h1>🛍️ Shop &amp; friends</h1>
+    <div class="wallet" title="Treats to spend"><span>🐟</span> <b id="treats">0</b></div>
+  </header>
+  <p class="how">Earn 🐟 by drinking: 1 for every drink up to your goal, +5 for reaching it, and more for streaks.</p>
+  <h2>🐾 Friends</h2>
+  <p class="how" id="friends-how">One friend at a time sits next to <span class="cat-name">her</span> on the desktop. Friends met on the phone come here too.</p>
+  <section id="friends" class="grid"></section>
+  <h2>✨ New things</h2>
+  <section id="items" class="grid"></section>
+  <p id="msg" class="msg" aria-live="polite"></p>
+  <footer><button id="close" type="button">Close</button></footer>
+  <script src="drinks.js"></script>
+  <script src="friends.js"></script>
+  <script src="shop.js"></script>
+</body>
+</html>

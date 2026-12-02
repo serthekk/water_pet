@@ -1,3 +1,6 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -18,8 +21,8 @@ android {
         applicationId = "com.serthekk.watercat"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.9.0"
+        versionCode = 11
+        versionName = "1.3.0"
     }
 
     // Release key: WATERCAT_KEYSTORE (path to the .p12), WATERCAT_KEYSTORE_PASSWORD and
@@ -60,7 +63,23 @@ android {
     }
 }
 
+// Nothing's Glyph Developer Kit (the lights on Nothing phones, GlyphLights.kt). It has no licence
+// that lets this repo re-share it, so it is not committed: the build downloads it from Nothing's
+// GitHub at a pinned commit and checks its SHA-256 (app/libs is gitignored).
+val glyphAar = file("libs/glyph-matrix-sdk-2.0.aar")
+val glyphSha256 = "329393019db5f0f987c6245855d13fa273d06756c68829ca0f6ae686ba336da1"
+fun sha256(f: File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+if (!glyphAar.exists() || sha256(glyphAar) != glyphSha256) {
+    val url = "https://raw.githubusercontent.com/Nothing-Developer-Programme/Glyph-Developer-Kit/8ee807a9312a640b0d43051450924e3446bc1d78/sdk/glyph-matrix-sdk-2.0.aar"
+    glyphAar.parentFile.mkdirs()
+    val tmp = File(glyphAar.path + ".part")
+    URI(url).toURL().openStream().use { input -> tmp.outputStream().use { input.copyTo(it) } }
+    check(sha256(tmp) == glyphSha256) { "Glyph SDK download does not match its SHA-256" }
+    tmp.renameTo(glyphAar)
+}
+
 dependencies {
+    implementation(files(glyphAar))
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
     implementation("androidx.core:core-ktx:1.15.0")

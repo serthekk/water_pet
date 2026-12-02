@@ -58,6 +58,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
@@ -128,6 +129,7 @@ internal fun TodayScreen(s: State, now: Long, vm: HomeViewModel = viewModel()) {
     LaunchedEffect(adv is Adventures.Status.Back) { if (adv is Adventures.Status.Back) { delay(900); bubble.say("I'm back! Look what I found 🎒") } }
     LaunchedEffect(Unit) { // a hello when the app opens
         delay(600)
+        if (!sleeping) cat.play("wave") // she waves hello
         bubble.say(when {
             sleeping -> CatLines.sleeping
             ui.streak.welcomeBack -> GameRules.streakLine(ui.streak, me.name)
@@ -158,9 +160,16 @@ internal fun TodayScreen(s: State, now: Long, vm: HomeViewModel = viewModel()) {
         Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, elevation = CardDefaults.cardElevation(2.dp)) {
             Box(Modifier.fillMaxWidth().aspectRatio(1.25f)) {
                 Scene(nowCal, night = sleeping, modifier = Modifier.matchParentSize(), away = adv is Adventures.Status.Away, decor = ui.decor)
+                // her friend (if one lives here): tap = a hop and a word
+                if (ui.companion in ui.friends) FriendLayer(ui.companion, Modifier.matchParentSize(), sleeping, "hotspring" in ui.decor) { f ->
+                    when (f.sound) { "purr" -> sound.purr(1.2f); "squeak" -> sound.squeak(); else -> sound.chirp() }
+                    sound.haptic(view)
+                    bubble.say(f.lines.random())
+                }
                 if (adv is Adventures.Status.Away) Surface(Modifier.align(Alignment.Center), shape = RoundedCornerShape(18.dp), color = Color.White.copy(alpha = 0.9f)) {
                     Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("🐾 ${me.name} is out exploring the garden", fontWeight = FontWeight.Bold, color = Color(0xFF3B2F2F), textAlign = TextAlign.Center)
+                        val where = ui.trip?.let { Adventures.place(it.area) }
+                        Text("🐾 ${me.name} is out exploring ${where?.label?.replaceFirstChar { it.lowercase() } ?: "the garden"} ${where?.icon ?: ""}", fontWeight = FontWeight.Bold, color = Color(0xFF3B2F2F), textAlign = TextAlign.Center)
                         Text("back in ${Adventures.countdown(adv.remainingMs)}", color = Color(0xFF6B5A5A), fontWeight = FontWeight.SemiBold)
                     }
                 } else PixelCat(
@@ -189,8 +198,8 @@ internal fun TodayScreen(s: State, now: Long, vm: HomeViewModel = viewModel()) {
                 )
                 SpeechBubble(bubble, Modifier.align(Alignment.TopCenter).padding(top = 14.dp, start = 24.dp, end = 24.dp))
             }
-            AdventurePanel(ui, adv, me, onSend = {
-                vm.startAdventure { sound.meow(); sound.haptic(view); bubble.say("See you soon! 🐾") }
+            AdventurePanel(ui, adv, me, onSend = { area ->
+                vm.startAdventure(area) { sound.meow(); sound.haptic(view); bubble.say("See you soon! 🐾") }
             }, onWelcome = { trip ->
                 vm.claimAdventure(trip) { welcomed = trip; sound.meow(); sound.purr(2.4f); sound.haptic(view); cat.play("happy"); cat.hop(); cat.hearts(5) }
             })
@@ -202,18 +211,42 @@ internal fun TodayScreen(s: State, now: Long, vm: HomeViewModel = viewModel()) {
         if (s.paired) Text(syncLine(s, now), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, fontSize = 13.sp)
     }
     welcomed?.let { t -> WelcomeHomeDialog(t, me) { welcomed = null } }
+    // a friend just moved in: say hello (after the welcome-home story, if both)
+    val newFriend = ui.newFriend
+    if (welcomed == null && newFriend != null) NewFriendDialog(newFriend, me.name) {
+        vm.greetFriend(newFriend.id); sound.chirp(); sound.haptic(view); cat.play("happy"); cat.hearts(4)
+    }
+}
+
+/** "A capybara wants to live in your garden!" */
+@Composable
+private fun NewFriendDialog(f: Friends.Friend, catName: String, onClose: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("A new friend! 🐾") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                FriendThumb(f.id, Modifier.size(140.dp, 110.dp))
+                Text("${f.name} wants to live in $catName's garden!", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(f.about, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Visit all of $catName's friends on the 🐱 Cat tab.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            }
+        },
+        confirmButton = { TextButton(onClose) { Text("Welcome! 💞") } },
+    )
 }
 
 /** She's home: her story, her treats, her souvenir. */
 @Composable
 private fun WelcomeHomeDialog(trip: Adventures.Trip, me: CatProfile, onClose: () -> Unit) {
-    val story = Adventures.STORIES.first { it.id == trip.storyId }
+    val story = Adventures.story(trip.storyId)
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onClose,
         title = { Text("${me.name} is back from ${story.place}!") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(Adventures.tell(story, me.name, me.gender))
+                if (story.friend != null) FriendThumb(story.friend, Modifier.size(120.dp, 90.dp))
                 Text(story.souvenir.icon, fontSize = 48.sp)
                 Text("${story.souvenir.label} (in the bag)", fontWeight = FontWeight.Bold)
                 Text("+${trip.treats} 🐟", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
@@ -303,6 +336,64 @@ private fun Scene(now: Calendar, night: Boolean, modifier: Modifier, away: Boole
                 drawCircle(bulbs[i % bulbs.size], w * 0.012f, Offset(x, y + w * 0.012f))
             }
         }
+        if ("sunflowers" in decor) for ((x, top) in listOf(0.27f to 0.42f, 0.33f to 0.5f)) {
+            val fx = w * x
+            drawRect(Color(0xFF4F8F45), Offset(fx - w * 0.004f, h * top), Size(w * 0.008f, ground - h * top + h * 0.02f))
+            drawOval(Color(0xFF5FAE5A), Offset(fx, h * (top + 0.14f)), Size(w * 0.035f, h * 0.025f)) // a leaf
+            for (i in 0 until 10) rotate(i * 36f, Offset(fx, h * top)) {
+                drawOval(Color(0xFFFFC928), Offset(fx - w * 0.009f, h * top - w * 0.05f), Size(w * 0.018f, w * 0.035f))
+            }
+            drawCircle(Color(0xFF7A4A24), w * 0.02f, Offset(fx, h * top))
+        }
+        if ("snowman" in decor) {
+            val sx = w * 0.74f
+            val snow = Color(0xFFF7FAFF)
+            drawCircle(snow, w * 0.05f, Offset(sx, ground + h * 0.01f))
+            drawCircle(snow, w * 0.036f, Offset(sx, ground - h * 0.075f))
+            drawCircle(Color(0xFF3B2F2F), w * 0.005f, Offset(sx - w * 0.012f, ground - h * 0.085f))
+            drawCircle(Color(0xFF3B2F2F), w * 0.005f, Offset(sx + w * 0.012f, ground - h * 0.085f))
+            drawPath(Path().apply { moveTo(sx, ground - h * 0.075f); lineTo(sx + w * 0.035f, ground - h * 0.07f); lineTo(sx, ground - h * 0.065f); close() }, Color(0xFFF08A3A))
+            drawRect(Color(0xFFD6457A), Offset(sx - w * 0.035f, ground - h * 0.05f), Size(w * 0.07f, h * 0.014f)) // scarf
+            drawRect(Color(0xFF3B2F2F), Offset(sx - w * 0.03f, ground - h * 0.13f), Size(w * 0.06f, h * 0.012f)) // hat
+            drawRect(Color(0xFF3B2F2F), Offset(sx - w * 0.02f, ground - h * 0.18f), Size(w * 0.04f, h * 0.05f))
+        }
+        if ("hotspring" in decor) {
+            drawOval(HotSpring.STONE, Offset(w * HotSpring.X, h * HotSpring.Y), Size(w * HotSpring.W, h * HotSpring.H))
+            drawOval(HotSpring.WATER, Offset(w * (HotSpring.X + 0.02f), h * (HotSpring.Y + 0.015f)), Size(w * (HotSpring.W - 0.04f), h * (HotSpring.H - 0.04f)))
+            for (i in 0 until 3) { // steam
+                val x = w * (HotSpring.X + 0.08f + i * 0.1f)
+                val p = Path().apply { moveTo(x, h * (HotSpring.Y + 0.01f)); quadraticTo(x - w * 0.02f, h * (HotSpring.Y - 0.03f), x, h * (HotSpring.Y - 0.06f)); quadraticTo(x + w * 0.02f, h * (HotSpring.Y - 0.09f), x, h * (HotSpring.Y - 0.12f)) }
+                drawPath(p, Color.White.copy(alpha = 0.6f), style = Stroke(width = w * 0.008f, cap = StrokeCap.Round))
+            }
+        }
+        if ("mushrooms" in decor) for ((x, s) in listOf(0.3f to 1f, 0.36f to 0.7f, 0.41f to 0.85f, 0.25f to 0.6f)) {
+            val mx = w * x
+            val my = h * 0.95f
+            drawRect(Color(0xFFF6EBD9), Offset(mx - w * 0.006f * s, my - h * 0.035f * s), Size(w * 0.012f * s, h * 0.035f * s))
+            drawArc(Color(0xFFE0483E), 180f, 180f, true, Offset(mx - w * 0.022f * s, my - h * 0.06f * s), Size(w * 0.044f * s, h * 0.05f * s))
+            drawCircle(Color.White, w * 0.004f * s, Offset(mx - w * 0.008f * s, my - h * 0.045f * s))
+            drawCircle(Color.White, w * 0.003f * s, Offset(mx + w * 0.009f * s, my - h * 0.05f * s))
+        }
+        if ("kite" in decor) {
+            val k = Offset(w * 0.3f, h * 0.2f)
+            val tail = Path().apply { moveTo(k.x, k.y + h * 0.08f); cubicTo(k.x - w * 0.05f, k.y + h * 0.14f, k.x + w * 0.04f, k.y + h * 0.18f, k.x - w * 0.02f, k.y + h * 0.26f) }
+            drawPath(tail, Color(0xFF3B2F2F).copy(alpha = 0.5f), style = Stroke(width = w * 0.003f))
+            for (i in 1..3) drawRect(Color(0xFFFF8FB1), Offset(k.x - w * 0.012f + (if (i % 2 == 0) w * 0.02f else 0f), k.y + h * (0.08f + i * 0.055f)), Size(w * 0.014f, w * 0.01f))
+            val kite = Path().apply { moveTo(k.x, k.y - h * 0.07f); lineTo(k.x + w * 0.045f, k.y); lineTo(k.x, k.y + h * 0.08f); lineTo(k.x - w * 0.045f, k.y); close() }
+            drawPath(kite, Color(0xFF5FB4E8))
+            drawPath(Path().apply { moveTo(k.x, k.y - h * 0.07f); lineTo(k.x + w * 0.045f, k.y); lineTo(k.x, k.y); close() }, Color(0xFFFFD23F))
+            drawPath(Path().apply { moveTo(k.x, k.y + h * 0.08f); lineTo(k.x - w * 0.045f, k.y); lineTo(k.x, k.y); close() }, Color(0xFFFFD23F))
+        }
+        if ("balloons" in decor) {
+            val bx = w * 0.95f
+            val by = ground - h * 0.02f
+            for ((i, c) in listOf(Color(0xFFFF5FA2), Color(0xFF5FD3FF), Color(0xFFFFD23F)).withIndex()) {
+                val top = Offset(bx + (i - 1) * w * 0.035f, h * (0.3f + (i % 2) * 0.06f))
+                drawLine(Color(0xFF3B2F2F).copy(alpha = 0.45f), Offset(top.x, top.y + w * 0.035f), Offset(bx, by), strokeWidth = w * 0.003f)
+                drawOval(c, Offset(top.x - w * 0.026f, top.y - w * 0.03f), Size(w * 0.052f, w * 0.065f))
+                drawCircle(Color.White.copy(alpha = 0.5f), w * 0.007f, Offset(top.x - w * 0.01f, top.y - w * 0.012f))
+            }
+        }
         if (away) { // her paw prints, off towards the garden
             val paw = if (dark) Color(0xFF2A4038) else Color(0xFF5E9E52)
             for (i in 0 until 6) {
@@ -332,7 +423,8 @@ private fun SpeechBubble(b: Bubble, modifier: Modifier) {
 
 /** Today's sips toward her trip, then: send her out, the countdown, welcome her home. */
 @Composable
-private fun AdventurePanel(ui: HomeUi, adv: Adventures.Status, me: CatProfile, onSend: () -> Unit, onWelcome: (Adventures.Trip) -> Unit) {
+private fun AdventurePanel(ui: HomeUi, adv: Adventures.Status, me: CatProfile, onSend: (String) -> Unit, onWelcome: (Adventures.Trip) -> Unit) {
+    var area by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("garden") }
     val target = when (adv) { is Adventures.Status.Away -> adv.progress; Adventures.Status.NotEnoughEnergy -> ui.adventureProgress; else -> 1f }
     val p by animateFloatAsState(target, tween(700, easing = FastOutSlowInEasing), label = "energy")
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -351,16 +443,41 @@ private fun AdventurePanel(ui: HomeUi, adv: Adventures.Status, me: CatProfile, o
             trackColor = MaterialTheme.colorScheme.surfaceVariant, drawStopIndicator = {})
         when (adv) {
             Adventures.Status.NotEnoughEnergy -> Text("Every glass gives sips. A full bar and ${me.name} goes exploring.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Adventures.Status.Ready -> androidx.compose.material3.Button(onSend, Modifier.fillMaxWidth().height(52.dp), shape = MaterialTheme.shapes.large) {
-                Text("🧺  Send ${me.name} exploring", fontSize = 17.sp)
+            Adventures.Status.Ready -> {
+                Text("Where to today?", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Adventures.PLACES.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { p ->
+                            val open = ui.stage.index >= p.minStage
+                            val picked = area == p.id && open
+                            Surface(
+                                Modifier.weight(1f).clip(MaterialTheme.shapes.medium).clickable(enabled = open) { area = p.id },
+                                shape = MaterialTheme.shapes.medium,
+                                color = if (picked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = if (picked) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+                            ) {
+                                Column(Modifier.padding(10.dp).then(if (open) Modifier else Modifier.alpha(0.5f))) {
+                                    Text("${p.icon} ${p.label}", fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                                    Text(if (open) "${p.hours} h · ${p.treats.first}-${p.treats.last} 🐟" else "🔒 ${Growth.STAGES[p.minStage].name}", fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+                val p = Adventures.place(area).takeIf { ui.stage.index >= it.minStage } ?: Adventures.place("garden")
+                Text(p.blurb, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.material3.Button({ onSend(p.id) }, Modifier.fillMaxWidth().height(52.dp), shape = MaterialTheme.shapes.large) {
+                    Text("🧺  Send ${me.name} ${if (p.label.startsWith("The ")) "to " + p.label.lowercase() else p.label.lowercase()}", fontSize = 16.sp, maxLines = 1)
+                }
             }
-            is Adventures.Status.Away -> Text("${me.name} is out in the garden. The timer keeps going even with the app closed, and you'll get a notification.",
+            is Adventures.Status.Away -> Text("${me.name} is out exploring. The timer keeps going even with the app closed, and you'll get a notification.",
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Adventures.Status.Back -> androidx.compose.material3.Button({ ui.trip?.let(onWelcome) }, Modifier.fillMaxWidth().height(52.dp), shape = MaterialTheme.shapes.large,
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)) {
                 Text("🎒  ${me.name} is back! Welcome home", fontSize = 17.sp)
             }
-            Adventures.Status.DoneToday -> Text("Today's adventure is done. More garden tomorrow 🌙", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Adventures.Status.DoneToday -> Text("Today's adventure is done. More exploring tomorrow 🌙", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

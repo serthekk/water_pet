@@ -2,6 +2,23 @@
   "_comment": "Shown in the app's \"What's new\" window and used as the GitHub release text (release.yml). Add the new version at the TOP before tagging it. Newest first. icon: one emoji; text: one short line.",
   "releases": [
     {
+      "version": "1.3.0",
+      "date": "2026-12-02",
+      "title": "Friends, a shop and winter",
+      "items": [
+        { "icon": "🐾", "text": "Friends! A capybara, a chinchilla, a cockatiel and a fat birb. One at a time sits next to your cat, on the computer and on the phone." },
+        { "icon": "🛍️", "text": "A Shop on the computer (right-click → Shop & friends): earn 🐟 by drinking, then adopt friends and get new things." },
+        { "icon": "🎧", "text": "New in the Shop: a knitted beanie, reindeer antlers, gamer headphones, hot cocoa, matcha latte, lemonade and a laser pointer to play with." },
+        { "icon": "🧣", "text": "Earmuffs in January and February (the Santa hat stays for December)." },
+        { "icon": "🍞", "text": "New moves: a cosy cat loaf, and a little wave hello when she comes back on screen." },
+        { "icon": "💧", "text": "The tray icon shows today's drinks (blue, green once the goal is reached). Settings can turn it off." },
+        { "icon": "🗺️", "text": "Phone app: three new places to explore (around the block, the pond, the rocky hill) with new stories and souvenirs. Some friends are met there." },
+        { "icon": "🌻", "text": "Phone app: six new garden decorations, including a hot spring the capybara loves." },
+        { "icon": "📱", "text": "Phone app: home-screen widgets with your cat, today's water and a \"I drank!\" button." },
+        { "icon": "💡", "text": "Phone app on Nothing phones: the Glyph lights flash for reminders (great on silent), with their own do-not-disturb." }
+      ]
+    },
+    {
       "version": "1.2.0",
       "date": "2026-11-27",
       "title": "Quicker phone sync",

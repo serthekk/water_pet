@@ -51,9 +51,10 @@ internal fun ProfileScreen(s: State, now: Long, vm: HomeViewModel = viewModel())
     Page {
         ProfileCard(s, me, ui, now)
         StreakCard(ui.streak, me.name)
+        FriendsCard(ui, me.name, vm)
         if (ui.journal.isNotEmpty()) SectionCard("📔 Adventure journal") {
             ui.journal.take(10).forEach { t ->
-                val story = Adventures.STORIES.first { it.id == t.storyId }
+                val story = Adventures.story(t.storyId)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(story.souvenir.icon, fontSize = 26.sp)
                     Spacer(Modifier.width(12.dp))
@@ -149,6 +150,47 @@ private fun ProfileCard(s: State, me: CatProfile, ui: HomeUi, now: Long) {
                 val mood = catMood(s.total(today), s.goalCups, s.quietStart, s.quietEnd, cal)
                 Text("Favourite drink: ${s.drinkWord} 💧 · Mood today: ${when (mood) { "happy" -> "happy 😺"; "sad" -> "a bit thirsty 🥺"; else -> "cozy 🙂" }}",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+/** Her friends: who she has met (tap to bring one into the garden) and how to meet the others. */
+@Composable
+private fun FriendsCard(ui: HomeUi, catName: String, vm: HomeViewModel) {
+    val ctx = LocalContext.current
+    val facts = ui.friendFacts
+    SectionCard("🐾 Friends") {
+        Text("${ui.friends.size} of ${Friends.ALL.size} met. One friend at a time can live in $catName's garden.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Friends.ALL.forEach { f ->
+            val met = f.id in ui.friends
+            val home = met && ui.companion == f.id
+            Card(
+                Modifier.fillMaxWidth().clickable(enabled = met) {
+                    vm.setCompanion(if (home) "" else f.id)
+                    Toast.makeText(ctx, if (home) "${f.name} went for a little walk" else "${f.name} moved into the garden 🌼", Toast.LENGTH_SHORT).show()
+                },
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = if (home) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainer),
+            ) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(72.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                        FriendThumb(f.id, Modifier.size(60.dp), locked = !met)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(if (met) f.name else "???", fontWeight = FontWeight.Bold)
+                        if (met) {
+                            Text(f.about, fontSize = 13.sp)
+                            Text(if (home) "In the garden ✓ (tap to send home)" else "Tap to bring into the garden", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                        } else {
+                            Text(f.howTo, fontSize = 13.sp)
+                            Friends.needs(f.id, facts).forEach { n ->
+                                Text("${if (n.done) "✓" else "•"} ${n.text}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

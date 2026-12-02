@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">WaterCat</string>
+    <string name="widget_pet">Your cat</string>
+    <string name="widget_drink">💧 I drank!</string>
+    <string name="widget_small_name">WaterCat</string>
+    <string name="widget_wide_name">WaterCat day</string>
+    <string name="widget_small_description">Your cat and today\'s water, with an \"I drank\" button</string>
+    <string name="widget_wide_description">Your cat and friend, today\'s water, streak and adventure</string>
 </resources>

@@ -99,6 +99,7 @@ object Scheduler {
             return
         }
         Notifications.showReminder(ctx, store.now, again = s.nagging)
+        GlyphLights.flash(ctx) // Nothing phones: the lights fill up like a glass (unless the lights' DND says no)
         store.update { it.copy(nagging = true, nextReminderAt = now + it.repeatMinutes * 60_000L) }
         scheduleReminder(ctx)
     }

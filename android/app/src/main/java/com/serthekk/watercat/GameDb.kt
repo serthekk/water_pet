@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.Flow
  *   goals        her goals (starter plan + her own), in her order
  *   completions  which goal was done on which day
  *   ledger       every reward / purchase, one row per unique key (see GameRules)
- *   inventory    items she owns (shop, step 6)
+ *   inventory    items she owns (shop, step 6; souvenirs; "friend:<id>" = friends she has met)
  *   meta         small values: best streak, adoption day, starter plan seeded, ...
  */
 
@@ -61,7 +61,7 @@ data class LedgerEntity(
 @Entity(tableName = "inventory")
 data class InventoryEntity(@PrimaryKey val itemId: String, val source: String, val acquiredAt: Long = System.currentTimeMillis())
 
-/** One trip out in the garden (Adventures). The times are stored, so the countdown survives the app being closed. */
+/** One trip out exploring (Adventures; the place follows from the story). The times are stored, so the countdown survives the app being closed. */
 @Entity(tableName = "adventures", indices = [Index("date")])
 data class AdventureEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -138,6 +138,12 @@ interface LedgerDao {
     @Query("SELECT COALESCE(SUM(sips), 0) FROM ledger WHERE date = :date")
     suspend fun sipsOn(date: String): Int
 
+    @Query("SELECT COALESCE(SUM(sips), 0) FROM ledger")
+    suspend fun sipsTotal(): Int
+
+    @Query("SELECT DISTINCT date FROM ledger WHERE sips > 0")
+    suspend fun activeDays(): List<String>
+
     /** Days with something done (a goal or a glass): the care streak. */
     @Query("SELECT DISTINCT date FROM ledger WHERE sips > 0")
     fun observeActiveDays(): Flow<List<String>>
@@ -147,6 +153,9 @@ interface LedgerDao {
 interface InventoryDao {
     @Query("SELECT * FROM inventory ORDER BY acquiredAt")
     fun observe(): Flow<List<InventoryEntity>>
+
+    @Query("SELECT * FROM inventory")
+    suspend fun all(): List<InventoryEntity>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(item: InventoryEntity): Long
@@ -165,6 +174,12 @@ interface AdventureDao {
 
     @Query("SELECT storyId FROM adventures ORDER BY startedAt DESC LIMIT 6")
     suspend fun recentStories(): List<Int>
+
+    @Query("SELECT storyId FROM adventures")
+    suspend fun allStories(): List<Int>
+
+    @Query("SELECT storyId FROM adventures WHERE claimedAt IS NOT NULL")
+    suspend fun claimedStories(): List<Int>
 
     @Insert
     suspend fun insert(a: AdventureEntity): Long

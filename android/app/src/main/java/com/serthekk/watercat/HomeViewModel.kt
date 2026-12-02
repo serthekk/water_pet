@@ -27,7 +27,14 @@ data class HomeUi(
     val journal: List<Adventures.Trip> = emptyList(), // welcomed trips, newest first
     val bag: Set<String> = emptySet(), // item ids in the inventory (bought + souvenirs)
     val decor: Set<String> = emptySet(), // decorations placed in her scene
+    val companion: String = "", // the friend living in her garden ("" = none)
+    val greeted: Set<String> = emptySet(), // friends whose hello was shown
 ) {
+    /** Friends she has met (Friends.kt). */
+    val friends get() = bag.filter { it.startsWith("friend:") }.map { it.removePrefix("friend:") }.toSet()
+    /** A friend who just moved in and hasn't been said hello to. */
+    val newFriend get() = Friends.ALL.firstOrNull { it.id in friends && it.id !in greeted }
+    val friendFacts get() = Friends.facts(journal, streak.best, decor)
     val ageDays get() = if (today.isEmpty()) 1 else PetStats.ageDays(adoptedOn.ifEmpty { today }, today)
     val stage get() = Growth.stage(ageDays, wallet.sipsTotal)
 
@@ -51,8 +58,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             combine(repo.goals, repo.completions(d), repo.ledger, repo.streak(d), repo.adoptedOn) { goals, done, ledger, streak, adopted ->
                 HomeUi(d, goals.map { GoalRow(it, it.id in done) }, GameRules.wallet(ledger, d), streak, adopted ?: d)
             },
-            repo.latestTrip, repo.journal, repo.inventory, repo.decor,
-        ) { ui, trip, journal, inv, decor -> ui.copy(trip = trip, journal = journal, bag = inv.map { it.itemId }.toSet(), decor = decor) }
+            repo.latestTrip, repo.journal, repo.inventory,
+            combine(repo.decor, repo.companion, repo.greeted) { d, c, g -> Triple(d, c, g) },
+        ) { ui, trip, journal, inv, (decor, companion, greeted) ->
+            ui.copy(trip = trip, journal = journal, bag = inv.map { it.itemId }.toSet(), decor = decor, companion = companion, greeted = greeted)
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUi())
 
     /** Checks / unchecks a goal; [onReward] runs (on the main thread) when it was just checked. */
@@ -60,7 +70,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.toggle(goal)?.let(onReward) }
     }
 
-    fun startAdventure(onStarted: (Adventures.Trip) -> Unit = {}) { viewModelScope.launch { repo.startAdventure()?.let(onStarted) } }
+    fun startAdventure(area: String, onStarted: (Adventures.Trip) -> Unit = {}) { viewModelScope.launch { repo.startAdventure(area)?.let(onStarted) } }
+    fun setCompanion(id: String) { viewModelScope.launch { repo.setCompanion(id) } }
+    fun greetFriend(id: String) { viewModelScope.launch { repo.greetFriend(id) } }
     fun claimAdventure(trip: Adventures.Trip, onClaimed: () -> Unit = {}) { viewModelScope.launch { if (repo.claimAdventure(trip)) onClaimed() } }
 
     fun buy(item: Catalog.Item, onBought: () -> Unit, onFailed: () -> Unit = {}) {

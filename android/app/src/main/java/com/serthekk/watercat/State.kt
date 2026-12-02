@@ -58,7 +58,7 @@ fun isQuietAt(minuteOfDay: Int, start: String, end: String): Boolean {
 }
 
 /** The fields that sync with the desktop app (newest change wins, per field). Keep in step with sync.js SYNC_FIELDS. */
-val SYNC_FIELDS = listOf("goalCups", "reminderMinutes", "repeatMinutes", "quietStart", "quietEnd", "alarms", "remindersPausedUntil", "cat")
+val SYNC_FIELDS = listOf("goalCups", "reminderMinutes", "repeatMinutes", "quietStart", "quietEnd", "alarms", "remindersPausedUntil", "cat", "friends")
 
 /**
  * Everything the app keeps (one JSON blob in SharedPreferences).
@@ -90,6 +90,15 @@ data class State(
     val partyShownDate: String = "", // the goal party plays once a day
     val adventureBackAt: Long = 0, // she is out exploring until then (0 = home); for the "she's back" notification
     val catJson: String = "", // the cat (CatProfile JSON, synced as "cat"); "" = Gargorl until the first sync / edit
+    val friendsJson: String = "", // {"met":[ids],"companion":id} synced as "friends" (GameRepo merges it with the friends she met here)
+    // Glyph lights on Nothing phones (GlyphLights.kt; this phone only)
+    val glyphEnabled: Boolean = true, // flash for water reminders
+    val glyphAlarms: Boolean = true, // and for alarms
+    val glyphDnd: Boolean = false, // "do not disturb" window for the lights
+    val glyphDndStart: String = "22:00",
+    val glyphDndEnd: String = "08:00",
+    val glyphPausedUntil: Long = 0, // lights paused (1 h / until tomorrow)
+    val glyphFollowSystemDnd: Boolean = true, // the phone's own Do Not Disturb switches them off too
     // pairing
     val deviceId: String = "",
     val host: String = "",
@@ -133,7 +142,9 @@ data class State(
         put("remindersPausedUntil", remindersPausedUntil); put("stamps", mapJson(stamps))
         put("remindOnPhone", remindOnPhone); put("ringAlarms", ringAlarms)
         put("mine", mapJson(mine)); put("base", mapJson(base)); put("baseMine", mapJson(baseMine)); put("goals", mapJson(goals))
-        put("nextReminderAt", nextReminderAt); put("nagging", nagging); put("scheduledAlarmIds", JSONArray(scheduledAlarmIds.toList())); put("partyShownDate", partyShownDate); put("catJson", catJson); put("adventureBackAt", adventureBackAt)
+        put("nextReminderAt", nextReminderAt); put("nagging", nagging); put("scheduledAlarmIds", JSONArray(scheduledAlarmIds.toList())); put("partyShownDate", partyShownDate); put("catJson", catJson); put("adventureBackAt", adventureBackAt); put("friendsJson", friendsJson)
+        put("glyphEnabled", glyphEnabled); put("glyphAlarms", glyphAlarms); put("glyphDnd", glyphDnd); put("glyphDndStart", glyphDndStart); put("glyphDndEnd", glyphDndEnd)
+        put("glyphPausedUntil", glyphPausedUntil); put("glyphFollowSystemDnd", glyphFollowSystemDnd)
         put("deviceId", deviceId); put("host", host); put("port", port); put("key", key); put("desktopId", desktopId); put("homeSsid", homeSsid); put("offHome", offHome); put("desktopName", desktopName)
         put("lastSync", lastSync); put("syncError", syncError); put("desktopStreak", desktopStreak)
         put("catName", catName); put("drinkWord", drinkWord)
@@ -162,7 +173,15 @@ data class State(
                 scheduledAlarmIds = o.optJSONArray("scheduledAlarmIds")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
                 partyShownDate = o.optString("partyShownDate", ""),
                 catJson = o.optString("catJson", ""),
+                friendsJson = o.optString("friendsJson", ""),
                 adventureBackAt = o.optLong("adventureBackAt", 0),
+                glyphEnabled = o.optBoolean("glyphEnabled", d.glyphEnabled),
+                glyphAlarms = o.optBoolean("glyphAlarms", d.glyphAlarms),
+                glyphDnd = o.optBoolean("glyphDnd", d.glyphDnd),
+                glyphDndStart = o.optString("glyphDndStart", d.glyphDndStart),
+                glyphDndEnd = o.optString("glyphDndEnd", d.glyphDndEnd),
+                glyphPausedUntil = o.optLong("glyphPausedUntil", 0),
+                glyphFollowSystemDnd = o.optBoolean("glyphFollowSystemDnd", d.glyphFollowSystemDnd),
                 deviceId = o.optString("deviceId", ""),
                 host = o.optString("host", ""),
                 port = o.optInt("port", 47823),
@@ -214,6 +233,7 @@ object SyncProtocol {
                 "quietEnd" -> s.quietEnd
                 "alarms" -> Alarm.listToJson(s.alarms)
                 "cat" -> if (s.catJson.isEmpty()) JSONObject.NULL else JSONObject(s.catJson)
+                "friends" -> if (s.friendsJson.isEmpty()) JSONObject.NULL else JSONObject(s.friendsJson)
                 else -> s.remindersPausedUntil
             }
             settings.put(k, JSONObject().put("v", v).put("t", s.stamps[k] ?: 0L))
@@ -245,6 +265,7 @@ object SyncProtocol {
                 "quietEnd" -> e.optString("v").takeIf { TIME.matches(it) }?.let { s.copy(quietEnd = it) } ?: s
                 "alarms" -> Alarm.listFromJson(e.optJSONArray("v"))?.let { s.copy(alarms = it) } ?: s
                 "cat" -> e.optJSONObject("v")?.takeIf { it.optString("name").isNotBlank() }?.let { s.copy(catJson = it.toString()) } ?: s
+                "friends" -> e.optJSONObject("v")?.takeIf { it.optJSONArray("met") != null }?.let { s.copy(friendsJson = it.toString()) } ?: s
                 else -> s.copy(remindersPausedUntil = e.optLong("v", 0).coerceAtLeast(0))
             }
             stamps[k] = t

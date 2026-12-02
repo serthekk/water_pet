@@ -1,0 +1,34 @@
+/* Shop window. Colours come from the theme (main -> preload sets --bg, --ink, ...). */
+:root {
+  --bg: #fff6ea; --card: #ffffff; --ink: #3b2f2f; --muted: #6b5a5a; --line: #ecdcc6;
+  --accent: #b4621c; --hover: #f4a6b8; --check: #e8913a; --soft: #fde8c8;
+  --grad: linear-gradient(90deg, #e8913a, #f4a6b8, #f2c14e);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.35 'Segoe UI', system-ui, sans-serif; user-select: none; }
+body { display: flex; flex-direction: column; padding: 18px 16px 12px; overflow-y: auto; gap: 8px; }
+body::before { content: ''; position: fixed; left: 0; right: 0; top: 0; height: 5px; background: var(--grad); }
+header { display: flex; align-items: center; justify-content: space-between; }
+h1 { font-size: 18px; margin: 0; }
+h2 { font-size: 14px; margin: 6px 0 0; }
+.wallet { background: var(--soft); border: 2px solid var(--accent); border-radius: 999px; padding: 2px 12px; font-size: 15px; }
+.wallet b { color: var(--accent); }
+.how { margin: 0; font-size: 12px; color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.card { background: var(--card); border: 2px solid var(--line); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.card.home { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.card .pic { height: 64px; display: flex; align-items: flex-end; justify-content: center; font-size: 34px; }
+.card .pic canvas { image-rendering: pixelated; }
+.card .pic.tap { cursor: pointer; }
+.card b { font-size: 13px; }
+.card .about { font-size: 11px; color: var(--muted); min-height: 2.6em; }
+.card .owned { font-size: 12px; color: var(--accent); font-weight: 600; }
+button {
+  font: inherit; color: var(--ink); background: var(--card);
+  border: 2px solid var(--ink); border-radius: 6px; padding: 2px 12px; cursor: pointer;
+}
+button:hover:not(:disabled) { background: var(--hover); }
+button:disabled { opacity: 0.5; cursor: default; }
+button.buy { font-weight: 700; }
+.msg { margin: 0; min-height: 1.3em; font-weight: 600; color: var(--accent); }
+footer { display: flex; justify-content: flex-end; margin-top: auto; }

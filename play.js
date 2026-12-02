@@ -31,6 +31,10 @@
       colors: { K, G: '#a8adb5', g: '#8a9098', I: '#f4a6b8', N: '#ff6b8b', T: '#8a9098' },
       grid: ['......KK..', '.....KIK..', 'TT..KGGGK.', '..TKGGGgGN', '...KKKKKK.'],
     },
+    laser: { // a red dot on the floor under the mouse; dances on its own when the mouse rests
+      colors: { R: '#ff2433', r: '#ff8a93', W: '#fff0f1' },
+      grid: ['.rrr.', 'rRRRr', 'rRWRr', 'rRRRr', '.rrr.'],
+    },
   };
   const toyCells = (t) => TOYS[t].grid;
   const HEART = S.renderProp('heart');
@@ -144,7 +148,26 @@
   }
 
   // --- toys --------------------------------------------------------------------------------
+  const laser = { lastX: -1, still: 0, tx: -1, hold: 0 };
   function toyPhysics() {
+    if (toyKind === 'laser') {
+      const y = floorY() - toy.h / 2;
+      if (pointer.x === laser.lastX) laser.still += 1; else { laser.still = 0; laser.lastX = pointer.x; }
+      const auto = pointer.x < 0 || laser.still > 60 || laser.hold > 0; // ~2 s without a move: it plays by itself
+      if (laser.hold > 0) laser.hold -= 1;
+      if (auto) {
+        if (laser.tx < 0 || Math.abs(laser.tx - toy.x) < 4 || toy.wander-- <= 0) {
+          toy.wander = 25 + Math.floor(Math.random() * 45);
+          const c = cat.box ? cat.box.x + cat.box.w / 2 : W / 2;
+          laser.tx = Math.max(toy.w, Math.min(W - toy.w, c + (Math.random() < 0.5 ? -1 : 1) * (120 + Math.random() * 380)));
+        }
+      } else laser.tx = pointer.x;
+      toy.vx = (laser.tx - toy.x) * (auto ? 0.18 : 0.6); // a laser is fast
+      toy.x = Math.max(toy.w / 2, Math.min(W - toy.w / 2, toy.x + toy.vx));
+      toy.y = y;
+      toy.vy = 0;
+      return;
+    }
     if (toyKind === 'fish') {
       // dangles on a string below the cursor, wobbling
       const tx = pointer.x >= 0 ? pointer.x : toy.x;
@@ -256,6 +279,7 @@
     if (toyKind === 'ball' || toyKind === 'yarn') { toy.vx = cat.facing * (6 + Math.random() * 5); toy.vy = -9; }
     if (toyKind === 'mouse') { toy.vx = cat.facing * 9; toy.wander = 30; }
     if (toyKind === 'fish') toy.wob += 3;
+    if (toyKind === 'laser') { laser.hold = 25; laser.tx = toy.x + cat.facing * (180 + Math.random() * 220); } // zip! (never really caught)
     api.report('caught', { toy: toyKind, catches: cat.catches });
   }
   function addHearts(n) {

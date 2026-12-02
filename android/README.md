@@ -19,6 +19,17 @@ reminder + alarm app:
   the reminder on both. Away from home everything is saved on the phone and syncs once you're
   back.
 
+- **Adventures, shop and friends**: once the energy bar is full she goes exploring (around the
+  block, the garden, and as she grows the pond and the rocky hill). Treats buy clothes, coats and
+  garden decorations. Friends (a capybara, a chinchilla, a cockatiel, a fat birb) are met on
+  adventures or with streaks, and sync with the computer (where the Shop sells them too).
+- **Home-screen widgets**: a small one (her, today's cups, "I drank!") and a wide one (her and her
+  friend, progress, streak, adventure).
+- **Glyph lights on Nothing phones**: reminders make the lights on the back fill up like a glass
+  of water (handy on silent), alarms make them breathe. Settings → 💡 Glyph lights has a
+  do-not-disturb for the lights only (set times, pause, follow the phone's Do Not Disturb) and a
+  test button. Uses Nothing's Glyph Developer Kit; the build downloads it (pinned + checksum),
+  it is not in this repo.
 ## Install
 
 Build it (below) or download the APK from the CI run (Actions → CI → artifact

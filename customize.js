@@ -645,7 +645,7 @@
       li.querySelectorAll('input, button').forEach((el) => { el.disabled = locked; });
       let note = li.querySelector('.acc-lock');
       if (locked && !note) { note = document.createElement('span'); note.className = 'acc-lock'; li.appendChild(note); }
-      if (note) note.textContent = locked ? `🔒 unlocks at ${u.need}` : '';
+      if (note) note.textContent = locked ? (u.shop ? `🔒 ${u.need}` : `🔒 unlocks at ${u.need}`) : '';
     });
     $('acc-who').textContent = pr().they;
     $('seasonalOutfits').checked = st.seasonalOutfits !== false;

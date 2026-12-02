@@ -192,7 +192,7 @@
   // --- Drink (icon next to the counter + the counter word) ---------------------------
   const drinksBox = $('drinks');
   const wordIn = $('drinkWord');
-  function fillDrinks(list, selected, word) {
+  function fillDrinks(list, selected, word, unlocks) {
     if (!drinksBox.children.length) {
       for (const d of list) {
         const b = document.createElement('button');
@@ -214,14 +214,21 @@
         }
         b.append(pic, document.createTextNode(d.label));
         b.dataset.tip = `Counter: "3 / 8 ${d.word}"`;
-        b.addEventListener('click', () => save({ drink: d.id }));
+        b.addEventListener('click', () => { if (!b.classList.contains('locked')) save({ drink: d.id }); });
         drinksBox.appendChild(b);
       }
     }
+    // drinks still in the Shop: greyed out, the tooltip says where to get them
+    const locked = Object.fromEntries((unlocks || []).filter((u) => u.shop && u.kind === 'drink' && !u.unlocked).map((u) => [u.id, u]));
     drinksBox.querySelectorAll('.drink').forEach((b) => {
       const on = b.dataset.drink === selected;
       b.classList.toggle('active', on);
       b.setAttribute('aria-checked', String(on));
+      const u = locked[b.dataset.drink];
+      b.setAttribute('aria-disabled', String(!!u)); // (not disabled: the tooltip must still show)
+      b.classList.toggle('locked', !!u);
+      const d = list.find((x) => x.id === b.dataset.drink);
+      b.dataset.tip = u ? `🔒 ${u.need}` : `Counter: "3 / 8 ${d ? d.word : 'cups'}"`;
     });
     const d = list.find((x) => x.id === selected);
     wordIn.placeholder = d ? d.word : 'cups';
@@ -343,7 +350,7 @@
     $('mouseResize').checked = s.mouseResize;
     fillAlarms(s.alarms);
     if (s.themes) fillThemes(s.themes, s.theme, s.customThemeLabels);
-    if (s.drinks) fillDrinks(s.drinks, s.drink, s.drinkWord);
+    if (s.drinks) fillDrinks(s.drinks, s.drink, s.drinkWord, s.unlocks);
     if (s.catState) fillToolbar(s.catState);
     lastS = s;
     $('idleSleepEnabled').checked = s.idleSleepEnabled;
@@ -351,6 +358,7 @@
     $('idleSleepMinutes').disabled = !s.idleSleepEnabled;
     $('idleAnimations').checked = s.idleAnimations;
     $('chaseMouse').checked = s.chaseMouse;
+    $('trayBadge').checked = s.trayBadge !== false;
     $('eyesFollow').checked = s.eyesFollow;
     $('rotateReminders').checked = s.rotateReminders;
     $('moodEnabled').checked = s.moodEnabled;
@@ -413,7 +421,7 @@
     api.testMeow(styleSel.value); // preview the style she picked
   });
 
-  for (const id of ['idleSleepEnabled', 'idleAnimations', 'chaseMouse', 'eyesFollow', 'taskbarWalk', 'rotateReminders', 'moodEnabled', 'kittenEnabled']) {
+  for (const id of ['idleSleepEnabled', 'idleAnimations', 'chaseMouse', 'trayBadge', 'eyesFollow', 'taskbarWalk', 'rotateReminders', 'moodEnabled', 'kittenEnabled']) {
     $(id).addEventListener('change', (e) => {
       if (id === 'idleSleepEnabled') $('idleSleepMinutes').disabled = !e.target.checked;
       save({ [id]: e.target.checked });

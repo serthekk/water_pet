@@ -44,13 +44,23 @@ object Catalog {
     /** kind: "acc" (accessory id), "coat" (preset id), "spot" (sleeping spot), "decor" (scene). */
     data class Item(val id: String, val tab: Tab, val kind: String, val ref: String, val label: String, val icon: String, val price: Int, val minStage: Int = 0)
 
-    val DECOR = listOf("plant" to ("Potted plant" to "🪴"), "lights" to ("Fairy lights" to "✨"), "feeder" to ("Bird feeder" to "🐦"), "pond" to ("Little pond" to "🦆"))
+    /** Garden decorations (drawn in HomeScreen's Scene). The hot spring is where the capybara bathes. */
+    data class Decor(val id: String, val label: String, val icon: String, val price: Int, val minStage: Int = 0)
+
+    val DECOR = listOf(
+        Decor("plant", "Potted plant", "🪴", 20), Decor("lights", "Fairy lights", "✨", 30),
+        Decor("feeder", "Bird feeder", "🐦", 25), Decor("pond", "Little pond", "🦆", 45, 2),
+        Decor("sunflowers", "Sunflowers", "🌻", 25), Decor("mushrooms", "Mushroom ring", "🍄", 18),
+        Decor("kite", "Kite", "🪁", 30, 1), Decor("snowman", "Snowman", "⛄", 28),
+        Decor("balloons", "Balloons", "🎈", 32), Decor("hotspring", "Hot spring", "♨️", 60, 2),
+    )
 
     private val ACC = listOf(
         Triple("bow", "🎀", 12), Triple("bell", "🔔", 14), Triple("bandana", "🧣", 16), Triple("scarf", "🧶", 18),
         Triple("nametag", "🏷️", 18), Triple("glasses", "👓", 22), Triple("sunglasses", "🕶️", 28), Triple("crown", "👑", 45),
+        Triple("beanie", "🧢", 20), Triple("antlers", "🦌", 26), Triple("headphones", "🎧", 32),
     )
-    private val ACC_STAGE = mapOf("sunglasses" to 1, "crown" to 2)
+    private val ACC_STAGE = mapOf("sunglasses" to 1, "crown" to 2, "headphones" to 1)
     private val COAT_STAGE = mapOf("mainecoon" to 1, "persian" to 1, "ragdoll" to 2, "siamese" to 2)
 
     /** Everything that can be bought. Labels of clothes / coats come from the desktop data. */
@@ -64,7 +74,7 @@ object Catalog {
         val house = listOf(
             Item("spot:tree", Tab.House, "spot", "tree", "Cat tree", "🌳", 40, 1),
             Item("spot:box", Tab.House, "spot", "box", "Cardboard box", "📦", 15),
-        ) + DECOR.mapIndexed { i, (id, l) -> Item("decor:$id", Tab.House, "decor", id, l.first, l.second, listOf(20, 30, 25, 45)[i], if (id == "pond") 2 else 0) }
+        ) + DECOR.map { d -> Item("decor:${d.id}", Tab.House, "decor", d.id, d.label, d.icon, d.price, d.minStage) }
         return clothes + coats + house
     }
 

@@ -444,6 +444,7 @@ private fun SettingsScreen(s: State) {
             Text("No water reminders in this window (alarms still ring). Same time twice = no quiet hours.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         SoundCard()
+        GlyphCard(s, System.currentTimeMillis()) // Nothing phones only
         SectionCard("📱 This phone") {
             ToggleRow("Water reminders on this phone", "Turn off if you only want the cat on your computer to remind you.", s.remindOnPhone) { v ->
                 store.update { it.copy(remindOnPhone = v, nagging = false) }

@@ -148,6 +148,46 @@
     [4, 17, 'S'], [5, 17, 'S'],
   ]);
 
+  // Loaf: paws and tail tucked in under a round, content body (same head as SIT). 21x19.
+  const LOAF = [
+    '..Q..........Q.......',
+    '..X..........X.......',
+    '..KX........XK.......',
+    '..KIK......KIK.......',
+    '.KUIIKKKKKKIIUK......',
+    '.KFFFFFFFFFFFFK......',
+    '.KFFFFFFFFFFFFK......',
+    '.KFWYYFFFFWYYFK......',
+    'ZKFYPYFFFFYPYFKZ.....',
+    'ZKFYPYFFFFYPYFKZ.....',
+    'ZKFCFFMNNMFFCFKZ.....',
+    '.ZKFFMMOOMMFFKZ......',
+    '.KFFFMMMMMMFFFK......',
+    'KFFFFFMMMMFFFFFK.....',
+    'KFFFFSGGGGSFFFFK.....',
+    'KFSSSSGGGGSSSSFK.....',
+    'KSSSSSSGGSSSSSSKtt...',
+    'KSSSSSSSSSSSSSSKTTt..',
+    '.KKKKKKKKKKKKKKKtt...',
+  ];
+  // Wave: sitting, one front paw raised beside her cheek ("hi!"); frame b tilts it out.
+  const WAVE_TAIL = []; // the top of the tail moves out of the arm's way
+  for (let y = 9; y <= 13; y++) for (let x = 16; x <= 20; x++) WAVE_TAIL.push([x, y, '.']);
+  // the arm: up from her chest along her right cheek; a round paw with a pink bean on top
+  const WAVE_ARM = [
+    [12, 12, 'F'], [13, 12, 'F'], [14, 12, 'F'], [15, 12, 'F'], [16, 12, 'K'], [13, 13, 'K'], [14, 13, 'K'], [15, 13, 'K'],
+    [15, 11, 'K'], [16, 11, 'F'], [17, 11, 'K'],
+    [10, 17, 'S'], [11, 17, 'S'], // that paw is off the floor
+  ];
+  for (let y = 6; y <= 10; y++) WAVE_ARM.push([16, y, 'K'], [17, y, 'F'], [18, y, 'K']);
+  const wavePaw = (dx) => [
+    [16 + dx, 2, 'K'], [17 + dx, 2, 'K'], [18 + dx, 2, 'K'],
+    [15 + dx, 3, 'K'], [16 + dx, 3, 'D'], [17 + dx, 3, 'I'], [18 + dx, 3, 'D'], [19 + dx, 3, 'K'],
+    [15 + dx, 4, 'K'], [16 + dx, 4, 'D'], [17 + dx, 4, 'D'], [18 + dx, 4, 'D'], [19 + dx, 4, 'K'],
+    [16 + dx, 5, 'K'], [17 + dx, 5, 'D'], [18 + dx, 5, 'K'],
+  ];
+  const WAVE_A = setCells(SIT, [...eyeEdits('squint'), ...WAVE_TAIL, ...WAVE_ARM, ...wavePaw(0)]);
+  const WAVE_B = setCells(SIT, [...eyeEdits('squint'), ...WAVE_TAIL, ...WAVE_ARM, ...wavePaw(1), [16, 5, '.'], [17, 5, 'K'], [18, 5, 'D'], [19, 5, 'K']]);
   // Belly-up: lying on her back, belly + paws in the air, happy closed eyes. 22x11.
   const BELLY = [ // 24x10: four round paws up, tail curling out at the end
     '.X..X....KK.KK..KK.KK...',
@@ -298,10 +338,14 @@
     stretch: { yawn: YAWN, tall: STRETCH_TALL },
     scratch: { a: scratchRows(12), b: scratchRows(14) },
     knead: { a: KNEAD_A, b: KNEAD_B },
+    loaf: { a: setCells(LOAF, eyeEdits('squint')), b: setCells(LOAF, eyeEdits('blink')), open: LOAF },
+    wave: { a: WAVE_A, b: WAVE_B },
   };
   const LAYOUT = {
     sit: { col: 7, face: [7.5, 9], whiskers: 'sit' },
     knead: { col: 7, face: [7.5, 9], whiskers: 'sit' },
+    loaf: { col: 7, face: [7.5, 9], whiskers: 'sit' },
+    wave: { col: 7, face: [7.5, 9], whiskers: 'sit' },
     yawn: { col: 7, face: [7.5, 9], whiskers: 'sit' },
     groom: { col: 7, face: [7.5, 9], whiskers: 'groom' },
     stretch: { col: 7, face: [7.5, 9], whiskers: 'sit' },
@@ -724,7 +768,7 @@
   // (h = horizontal band, v = vertical band, len cells).
   const SIT_ANCH = { head: [14.5, 12], earR: [19, 10], eyes: [14.5, 16, false], neck: [14.5, 20, 'h', 10] };
   const ANCHORS = {
-    sit: SIT_ANCH, yawn: SIT_ANCH, groom: SIT_ANCH, scratch: SIT_ANCH, knead: SIT_ANCH,
+    sit: SIT_ANCH, yawn: SIT_ANCH, groom: SIT_ANCH, scratch: SIT_ANCH, knead: SIT_ANCH, loaf: SIT_ANCH, wave: SIT_ANCH,
     'stretch/yawn': SIT_ANCH,
     'stretch/tall': { head: [14.5, 11], earR: [19, 9], eyes: [14.5, 15, false], neck: [14.5, 19, 'h', 10] },
     belly: { head: [7.5, 18], earR: [8, 17], eyes: [7.5, 21, 'small'], neck: [11, 21.5, 'v', 4] },
@@ -743,6 +787,9 @@
     bandana: { label: 'Bandana', slot: 'neck', colors: { a: '#d6457a', b: '#ffffff' } },
     bell: { label: 'Bell collar', slot: 'neck', colors: { a: '#c0392b', b: '#ffd23f' } },
     nametag: { label: 'Collar with name tag', slot: 'neck', colors: { a: '#5fb4e8', b: '#ffd23f' } },
+    beanie: { label: 'Knitted beanie', slot: 'head', colors: { a: '#4f7fd6', b: '#fff6ea' } },
+    antlers: { label: 'Reindeer antlers', slot: 'head', colors: { a: '#8a5a3c', b: '#c99a6e' } },
+    headphones: { label: 'Gamer headphones', slot: 'head', colors: { a: '#7c5cff', b: '#2b2e35', c: '#5fd3ff' } },
     // Stage 10 unlockables (see UNLOCKS)
     heartglasses: { label: 'Heart glasses', slot: 'eyes', unlock: true, colors: { a: '#ff5fa2', b: '#ffb0cf' } },
     flowercrown: { label: 'Flower crown', slot: 'head', unlock: true, colors: { a: '#ff7eb3', b: '#ffd23f', c: '#6aa84f' } },
@@ -766,6 +813,7 @@
     bunny: { label: 'Bunny ears', slot: 'head', colors: { a: '#ffffff', b: '#f4a6b8', c: '#b07bff' } },
     witch: { label: 'Witch hat', slot: 'head', colors: { a: '#2b2533', b: '#8e5ea8' } },
     heartpin: { label: 'Heart pin', slot: 'chest', colors: { a: '#ff5f7e', b: '#ffd1dc' } },
+    earmuffs: { label: 'Earmuffs', slot: 'head', colors: { a: '#c0392b', b: '#ffffff' } },
   };
   const ACC_IDS = Object.keys(ACCESSORIES);
   const SEASONAL_IDS = Object.keys(SEASONAL);
@@ -786,7 +834,8 @@
     }
     return out;
   }
-  // Which seasonal outfit fits a date (or null): Santa all December, a heart pin 7-14 Feb,
+  // Which seasonal outfit fits a date (or null): Santa all December, earmuffs the rest of winter
+  // (January + February outside the heart week), a heart pin 7-14 Feb,
   // bunny ears a week either side of Easter Sunday, a witch hat 24 Oct - 1 Nov.
   function easterSunday(year) {
     const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4;
@@ -801,6 +850,7 @@
     const d = date.getDate();
     if (m === 11) return 'santa';
     if (m === 1 && d >= 7 && d <= 14) return 'heartpin';
+    if (m === 0 || m === 1) return 'earmuffs';
     if ((m === 9 && d >= 24) || (m === 10 && d === 1)) return 'witch';
     const e = easterSunday(date.getFullYear());
     const days = Math.round((new Date(date.getFullYear(), m, d) - e) / 86400000);
@@ -828,8 +878,18 @@
     witch: ['....K....', '....a....', '...aaa...', '...bbb...', '..aaaaa..', 'aaaaaaaaa'],
     bunny: ['.a.....a.', 'aba...aba', 'aba...aba', 'aba...aba', '.a.....a.', 'ccccccccc'],
     heartpin: ['a.a', 'aba', '.a.'],
+    // over the head between / on the ears (sitting: ears at x 9-11 and 18-20, forehead row 12)
+    beanie: ['.....bb.....', '....bbbb....', '...ababab...', '..abababab..', '.ababababab.', 'bbbbbbbbbbbb'],
+    antlers: ['b..b........b..b', 'aa.a........a.aa', '.aaa........aaa.', '..aa........aa..', '..a..........a..'],
+    headphones: ['...aaaaaaaa...', '..a........a..', '.bbb......bbb.', 'bbcbb....bbcbb', 'bbcbb....bbcbb', '.bbb......bbb.'],
+    earmuffs: ['...aaaaaaaa...', '..a........a..', '.bbb......bbb.', 'bbbbb....bbbbb', 'bbbbb....bbbbb', '.bbb......bbb.'],
+    // side views (walking, crouching; also lying down), placed from the head anchor
+    beanieSide: ['...bb...', '..aaaa..', '.ababab.', 'bbbbbbbb'],
+    antlersSide: ['b..b.b..b', 'aa.a.a.aa', '.aaa.aaa.', '..aa.aa..', '..a...a..'],
+    headphonesSide: ['...aaaa.', '..a....a', '.bbb...a', 'bbcbb...', 'bbcbb...', '.bbb....'],
+    earmuffsSide: ['...aaaa.', '..a....a', '.bbb...a', 'bbbbb...', 'bbbbb...', '.bbb....'],
   };
-  const SEASONAL_GRID = { santa: 'santa', witch: 'witch', bunny: 'bunny', heartpin: 'heartpin' };
+  const SEASONAL_GRID = { santa: 'santa', witch: 'witch', bunny: 'bunny', heartpin: 'heartpin', earmuffs: 'earmuffs' };
 
   // Cells of all worn items for a pose: [[x, y, colour], ...] (+ the name tag box for text).
   function accessoryCells(pose, frame, facing, place, o) {
@@ -922,9 +982,18 @@
       if (on('crown')) stamp(ITEM_GRIDS.crown, colorsOf('crown'), Math.round(hx - 3), hy - 3);
       if (on('goldcrown')) stamp(ITEM_GRIDS.goldcrown, colorsOf('goldcrown'), Math.round(hx - 3), hy - 4);
       if (on('flowercrown')) stamp(ITEM_GRIDS.flowercrown, colorsOf('flowercrown'), Math.round(hx - 4), hy - 2);
+      // newer head items: a front grid and a side one ("<id>Side"), offsets from the head anchor
+      const side = !!A.eyes[2];
+      const headItem = (id, front, sideAt) => {
+        const [dx, dy] = side ? sideAt : front;
+        stamp(ITEM_GRIDS[side ? `${id}Side` : id], colorsOf(id), Math.round(hx + dx), hy + dy);
+      };
+      if (on('beanie')) headItem('beanie', [-5.5, -5], [-3.5, -3]);
+      if (on('antlers')) headItem('antlers', [-7.5, -7], [-4.5, -7]);
+      if (on('headphones')) headItem('headphones', [-6.5, -5], [-3.5, -4]);
       const s = o.seasonal && SEASONAL[o.seasonal] && SEASONAL[o.seasonal].slot === 'head' ? o.seasonal : null;
       if (s) {
-        const grid = ITEM_GRIDS[SEASONAL_GRID[s]];
+        const grid = (A.eyes[2] && ITEM_GRIDS[`${SEASONAL_GRID[s]}Side`]) || ITEM_GRIDS[SEASONAL_GRID[s]]; // a side view if it has one
         stamp(grid, SEASONAL[s].colors, Math.round(hx - (grid[0].length - 1) / 2), hy - grid.length + 1);
       }
     }

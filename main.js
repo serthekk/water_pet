@@ -167,8 +167,9 @@ const DEFAULT_SETTINGS = {
   seasonalOutfits: true, // Stage 8: Santa hat in December, bunny ears at Easter, witch hat at Halloween, heart pin at Valentine's
   taskbarWalk: false, // Stage 7: now and then she strolls along the bottom of the screen
   chaseMouse: false,
+  trayBadge: true, // today's count on the tray icon
   theme: 'cream', // colours of the right-click menu + every window (themes.js); 'custom' = customTheme
-  drink: 'bowl', // the icon next to the counter (drinks.js): bowl | water | kombucha | tea | coffee | boba
+  drink: 'bowl', // the icon next to the counter (drinks.js): bowl | water | kombucha | tea | coffee | boba | cocoa | matcha | lemonade
   cupChirp: true, // Stage 4: a logged drink plays a short happy chirp (off: the click meows, other cups are silent)
   drinkWord: '', // her own counter word ('' = the drink's own: cups, BOOCHES, bobas)
   customTheme: { bg: '#fff6ea', card: '#ffffff', ink: '#3b2f2f', accent: '#b4621c', hover: '#f4a6b8', check: '#e8913a' }, // her own 6 colours
@@ -181,6 +182,7 @@ const DEFAULT_SETTINGS = {
 const CatSprites = require('./catsprite.js');
 const Themes = require('./themes.js');
 const Drinks = require('./drinks.js');
+const Friends = require('./friends.js'); // the unlockable friends (Shop)
 const BREED_IDS = Object.keys(CatSprites.PRESETS);
 const EAR_STYLES = ['normal', 'small', 'fold'];
 const GENDERS = ['female', 'male', 'unspecified'];
@@ -534,7 +536,7 @@ function sanitizeSettings(raw, base = DEFAULT_SETTINGS) {
     const list = raw.customPresets.map((p) => p && sanitizeCustomPreset(p)).filter(Boolean);
     if (list.length === raw.customPresets.length) s.customPresets = list;
   }
-  for (const k of ['unlockAllItems', 'kittenEnabled', 'seasonalOutfits', 'moodEnabled', 'rotateReminders', 'cupChirp', 'eyesFollow', 'taskbarWalk', 'autoUpdate', 'phoneSync', 'tail', 'idleSleepEnabled', 'quietSleepEnabled', 'systemIdleSleep', 'idleAnimations', 'chaseMouse', 'mouseResize', 'soundEnabled', 'firstRunDone']) if (typeof raw[k] === 'boolean') s[k] = raw[k];
+  for (const k of ['unlockAllItems', 'kittenEnabled', 'seasonalOutfits', 'moodEnabled', 'rotateReminders', 'cupChirp', 'eyesFollow', 'taskbarWalk', 'autoUpdate', 'phoneSync', 'tail', 'idleSleepEnabled', 'quietSleepEnabled', 'systemIdleSleep', 'idleAnimations', 'chaseMouse', 'trayBadge', 'mouseResize', 'soundEnabled', 'firstRunDone']) if (typeof raw[k] === 'boolean') s[k] = raw[k];
   // older files: sleepWhenIdle / sleepAfterMinutes (old default 10 -> new default 15)
   if (typeof raw.idleSleepEnabled !== 'boolean' && typeof raw.sleepWhenIdle === 'boolean') s.idleSleepEnabled = raw.sleepWhenIdle;
   if (raw.idleSleepMinutes === undefined && Number.isInteger(raw.sleepAfterMinutes) && raw.sleepAfterMinutes !== 10) raw = { ...raw, idleSleepMinutes: Math.min(120, raw.sleepAfterMinutes) };
@@ -697,6 +699,7 @@ function editCat(id, partial) {
   for (const k of PER_CAT_KEYS) if (partial && k in partial) picked[k] = partial[k];
   lockRules(picked, flatFromProfile(settings.cats[i]), id);
   unlockRules(picked); // Stage 10
+  shopRules(picked); // drinks still in the Shop
   descriptionRules(picked, flatFromProfile(settings.cats[i]), id);
   if (typeof picked.breed === 'string' && BREED_IDS.includes(picked.breed) && !LOOK_KEYS.some((k) => k in picked)) {
     Object.assign(picked, presetSettings(picked.breed));
@@ -1092,7 +1095,7 @@ function saveSettings() {
 const EDITABLE = ['goalCups', 'reminderMinutes', 'repeatMinutes', 'volume', 'quietStart', 'quietEnd', 'startWithWindows', 'meowStyle',
   'breed', 'tail', 'idleSleepEnabled', 'idleSleepMinutes', 'quietSleepEnabled', 'systemIdleSleep', 'idleAnimations', 'chaseMouse', 'catSize', 'mouseResize', 'alarms', 'soundEnabled', 'catName', 'catDescriptor',
   'colors', 'whiskersEnabled', 'furPattern', 'earStyle', 'fluffy', 'tufts', 'customPresets', 'catGender', 'sleepSpot', 'sleepSpotColors', 'accessories', 'catDefaultPreset', 'catDescriptionCustom', 'catDescriptionSource', 'catLookLocked',
-  'autoUpdate', 'updateChannel', 'theme', 'customTheme', 'drink', 'drinkWord', 'cupChirp', 'eyesFollow', 'taskbarWalk', 'reminderMessages', 'rotateReminders', 'meowCapMinutes', 'remindersPausedUntil', 'moodEnabled', 'seasonalOutfits', 'unlockAllItems', 'kittenEnabled', 'playStopPos', 'phoneSync'];
+  'autoUpdate', 'updateChannel', 'theme', 'customTheme', 'drink', 'drinkWord', 'cupChirp', 'eyesFollow', 'taskbarWalk', 'reminderMessages', 'rotateReminders', 'meowCapMinutes', 'remindersPausedUntil', 'moodEnabled', 'seasonalOutfits', 'unlockAllItems', 'kittenEnabled', 'playStopPos', 'phoneSync', 'trayBadge'];
 
 // For the Settings toolbar (Sleep / Wake, Hide / Show).
 function catState() {
@@ -1107,7 +1110,7 @@ function publicSettings() {
     missingStarters: missingStarters(),
     themes: Themes.list(settings.customTheme),
     customThemeLabels: Themes.CUSTOM_LABELS,
-    unlocks: unlockList(), // Stage 10
+    unlocks: [...unlockList(), ...shopLocks()], // Stage 10 + the Shop
     drinks: Drinks.list(),
     catState: catState(),
     packaged: app.isPackaged, meowStyles: publicCatalog(), soundsFolder: userSoundsDir(), breeds: CatSprites.presetList(), defaultDescriptor: DEFAULT_SETTINGS.catDescriptor };
@@ -1162,6 +1165,7 @@ function applySettings(partial) {
   for (const k of EDITABLE) if (partial && k in partial) picked[k] = partial[k];
   lockRules(picked, settings, settings.activeCatId);
   unlockRules(picked); // Stage 10
+  shopRules(picked); // drinks still in the Shop
   descriptionRules(picked, settings, settings.activeCatId);
   // Choosing a preset applies its whole look; editing the look by hand makes it 'custom'.
   if (typeof picked.breed === 'string' && BREED_IDS.includes(picked.breed) && !LOOK_KEYS.some((k) => k in picked)) {
@@ -1297,6 +1301,7 @@ function pushState(extra = {}) {
   if (tray) {
     trayTipText = trayTooltip();
     tray.setToolTip(trayTipText);
+    updateTrayIcon(); // the count on the tray cat
   }
   if (!win || win.isDestroyed()) return;
   win.webContents.send('state', {
@@ -1424,7 +1429,15 @@ function loadHistory() {
   history = {
     days, bestStreak: nonNegInt(raw.bestStreak), celebrated, unlocked, // Stage 10
     treatPending: raw.treatPending === true, treatsGiven: nonNegInt(raw.treatsGiven), lastTreatDate: DAY_KEY_RE.test(raw.lastTreatDate || '') ? raw.lastTreatDate : '',
+    shop: { bought: {}, archived: nonNegInt(raw.shop && raw.shop.archived) }, friends: { met: {}, companion: '' }, // Shop + friends
   };
+  if (raw.shop && raw.shop.bought && typeof raw.shop.bought === 'object') {
+    for (const [k, v] of Object.entries(raw.shop.bought)) if (SHOP_BY_ID[k] && typeof v === 'string' && DAY_KEY_RE.test(v.replace(/^phone:/, ''))) history.shop.bought[k] = v;
+  }
+  if (raw.friends && typeof raw.friends === 'object') {
+    if (raw.friends.met && typeof raw.friends.met === 'object') for (const [k, v] of Object.entries(raw.friends.met)) if (Friends.FRIENDS[k] && DAY_KEY_RE.test(v)) history.friends.met[k] = v;
+    if (typeof raw.friends.companion === 'string' && history.friends.met[raw.friends.companion]) history.friends.companion = raw.friends.companion;
+  }
   historyLoaded = true;
   recordDay(); // first run: today from cups.json
   checkUnlocks('startup', { quiet: true }); // Stage 10
@@ -1434,7 +1447,10 @@ function recordDay() {
   const pets = Object.values(day.pets || {}).reduce((a, p) => a + nonNegInt(p && p.today), 0);
   history.days[day.date] = { cups: day.cups, goal: settings.goalCups, pets };
   const keys = Object.keys(history.days).sort();
-  for (const k of keys.slice(0, Math.max(0, keys.length - HISTORY_DAYS))) delete history.days[k];
+  for (const k of keys.slice(0, Math.max(0, keys.length - HISTORY_DAYS))) {
+    shopState().shop.archived += dayTreats(history.days[k]); // its treats stay earned
+    delete history.days[k];
+  }
   history.bestStreak = Math.max(history.bestStreak, streak());
   writeJsonSafe(historyFile(), history);
   statsChanged(); // an open Stats window follows
@@ -1490,6 +1506,7 @@ function checkUnlocks(source, { quiet = false } = {}) {
       fresh.push(id);
     }
   }
+  checkFriends(source); // the cockatiel after a 7-day streak (after the kitten: she keeps her spot)
   if (!fresh.length) return [];
   writeJsonSafe(historyFile(), history);
   log(`UNLOCKED (${source}): ${fresh.join(', ')} (best streak ${best}, goals ${goals})`);
@@ -1511,7 +1528,7 @@ function unlockRules(picked) {
 // What she wears, minus anything still locked.
 function wornAccessories(acc) {
   const out = {};
-  for (const [id, v] of Object.entries(acc || {})) out[id] = CatSprites.ACCESSORIES[id] && CatSprites.ACCESSORIES[id].unlock && !isUnlocked(id) ? { ...v, on: false } : v;
+  for (const [id, v] of Object.entries(acc || {})) out[id] = CatSprites.ACCESSORIES[id] && ((CatSprites.ACCESSORIES[id].unlock && !isUnlocked(id)) || shopLocked('acc', id)) ? { ...v, on: false } : v;
   return out;
 }
 
@@ -1665,6 +1682,175 @@ function openStats(source) {
   return statsWin;
 }
 
+// --- Shop + friends ------------------------------------------------------------------
+// 🐟 Treats are earned from her history (never stored, so never paid twice): 1 per drink up
+// to the day's goal, +5 when the goal is reached, + streak milestones (best streak). Days that
+// fall out of the 400-day history are kept as history.shop.archived. Spent = prices of what
+// she bought (history.shop.bought: id -> date). Everything that was free stays free: the shop
+// sells only the newer things (+ friends). Friends (friends.js) can also come from the phone
+// (synced as "friends": a union of both sides) and the cockatiel moves in after a 7-day streak.
+const SHOP_ITEMS = [
+  { id: 'friend:capybara', kind: 'friend', ref: 'capybara', label: 'Capybara', icon: '🍊', price: 120 },
+  { id: 'friend:chinchilla', kind: 'friend', ref: 'chinchilla', label: 'Chinchilla', icon: '☁️', price: 100 },
+  { id: 'friend:cockatiel', kind: 'friend', ref: 'cockatiel', label: 'Cockatiel', icon: '🎵', price: 80, free: 'or free after a 7-day streak' },
+  { id: 'friend:fatbirb', kind: 'friend', ref: 'fatbirb', label: 'Fat birb', icon: '🐦', price: 150 },
+  { id: 'acc:beanie', kind: 'acc', ref: 'beanie', label: 'Knitted beanie', icon: '🧶', price: 20 },
+  { id: 'acc:antlers', kind: 'acc', ref: 'antlers', label: 'Reindeer antlers', icon: '🦌', price: 26 },
+  { id: 'acc:headphones', kind: 'acc', ref: 'headphones', label: 'Gamer headphones', icon: '🎧', price: 32 },
+  { id: 'drink:cocoa', kind: 'drink', ref: 'cocoa', label: 'Hot cocoa', icon: '☕', price: 15 },
+  { id: 'drink:matcha', kind: 'drink', ref: 'matcha', label: 'Matcha latte', icon: '🍵', price: 15 },
+  { id: 'drink:lemonade', kind: 'drink', ref: 'lemonade', label: 'Lemonade', icon: '🍋', price: 15 },
+  { id: 'toy:laser', kind: 'toy', ref: 'laser', label: 'Laser pointer', icon: '🔴', price: 25 },
+];
+const SHOP_BY_ID = Object.fromEntries(SHOP_ITEMS.map((i) => [i.id, i]));
+const SHOP_MILESTONES = { 3: 5, 7: 15, 14: 25, 30: 50, 60: 80, 100: 120 }; // best streak -> treats (same as the phone)
+const FRIEND_STREAK = { cockatiel: 7 };
+
+function shopState() {
+  if (!history.shop || typeof history.shop !== 'object') history.shop = { bought: {}, archived: 0 };
+  if (!history.friends || typeof history.friends !== 'object') history.friends = { met: {}, companion: '' };
+  return history;
+}
+const dayTreats = (d) => Math.min(d.cups, d.goal) + (d.cups >= d.goal ? 5 : 0);
+function treatsEarned() {
+  shopState();
+  let t = nonNegInt(history.shop.archived);
+  for (const d of Object.values(history.days)) t += dayTreats(d);
+  const best = Math.max(history.bestStreak, streak());
+  for (const [n, v] of Object.entries(SHOP_MILESTONES)) if (best >= Number(n)) t += v;
+  return t;
+}
+const treatsSpent = () => Object.keys(shopState().shop.bought).reduce((a, id) => a + (SHOP_BY_ID[id] && !history.shop.bought[id].startsWith('phone') ? SHOP_BY_ID[id].price : 0), 0);
+const treatsLeft = () => Math.max(0, treatsEarned() - treatsSpent());
+const friendMet = (id) => !!shopState().friends.met[id];
+// owned: bought here, worn / met on the phone, or (friends) met any way
+function owns(id) {
+  if (settings.unlockAllItems) return true;
+  const item = SHOP_BY_ID[id];
+  if (!item) return true; // not a shop item: free
+  if (item.kind === 'friend') return friendMet(item.ref);
+  return !!shopState().shop.bought[id];
+}
+const ownsRef = (kind, ref) => owns(`${kind}:${ref}`);
+function shopData() {
+  return {
+    treats: treatsLeft(), earned: treatsEarned(),
+    items: SHOP_ITEMS.map((i) => ({ ...i, owned: owns(i.id) })),
+    companion: companionNow() || '',
+    friends: Friends.IDS.map((id) => ({ id, name: Friends.FRIENDS[id].name, about: Friends.FRIENDS[id].about, met: friendMet(id), rows: Friends.FRIENDS[id].rows, colors: Friends.FRIENDS[id].colors })),
+    catName: settings.catName, streak: streak(), best: Math.max(history.bestStreak, streak()),
+  };
+}
+let shopWin = null;
+function shopChanged() {
+  if (shopWin && !shopWin.isDestroyed()) shopWin.webContents.send('shop:changed', shopData());
+  notifyCatsChanged(); // Customize / Settings show what is unlocked
+}
+function saveFriendsAndShop(why) {
+  writeJsonSafe(historyFile(), history);
+  log(`shop: ${why}`);
+  shopChanged();
+  lookChanged('shop / friends');
+}
+function buyItem(id, source) {
+  const item = SHOP_BY_ID[id];
+  if (!item) return { ok: false, why: 'unknown' };
+  if (owns(id)) return { ok: false, why: 'owned' };
+  if (treatsLeft() < item.price) return { ok: false, why: 'treats', need: item.price - treatsLeft() };
+  shopState().shop.bought[id] = todayKey();
+  if (item.kind === 'friend') { meetFriend(item.ref, 'shop', { quiet: true }); history.friends.companion = item.ref; } // bought = she wants it on the desktop now
+  saveFriendsAndShop(`bought ${id} for ${item.price} (${source}), ${treatsLeft()} left`);
+  return { ok: true, treats: treatsLeft() };
+}
+// A friend moves in (bought / streak / phone). The first one comes straight to the desktop.
+function meetFriend(id, source, { quiet = false, noSync = false } = {}) {
+  if (!Friends.FRIENDS[id] || friendMet(id)) return false;
+  history.friends.met[id] = todayKey();
+  if (!history.friends.companion && !(isUnlocked('kitten') && settings.kittenEnabled)) history.friends.companion = id; // the kitten keeps her spot
+  if (!noSync && phoneSync) phoneSync.noteLocalChange(['friends']);
+  if (!quiet && win && !win.isDestroyed() && win.isVisible()) win.webContents.send('bubble-intro', { text: `🐾 ${Friends.FRIENDS[id].name} moved in! Say hi in the Shop`, kind: 'unlock' });
+  writeJsonSafe(historyFile(), history);
+  log(`FRIEND MET (${source}): ${id}`);
+  return true;
+}
+function checkFriends(source) {
+  const best = Math.max(history.bestStreak, streak());
+  let any = false;
+  for (const [id, n] of Object.entries(FRIEND_STREAK)) if (best >= n && meetFriend(id, source, { quiet: source === 'startup' })) any = true;
+  if (any) { shopChanged(); lookChanged('friend'); }
+}
+const companionNow = () => { const c = shopState().friends.companion; return c && friendMet(c) ? c : null; };
+function setCompanion(id, source) {
+  if (id && !friendMet(id)) return false;
+  history.friends.companion = id || '';
+  if (phoneSync) phoneSync.noteLocalChange(['friends']);
+  saveFriendsAndShop(`companion -> ${id || 'none'} (${source})`);
+  return true;
+}
+// Phone sync: { met: [...], companion } both ways. Met friends are merged (never lost); if we
+// know more than the phone, the change is noted after this sync so the phone gets the union.
+const friendsSync = () => ({ met: Object.keys(shopState().friends.met).filter((id) => Friends.FRIENDS[id]).sort(), companion: shopState().friends.companion || '' });
+function applyPhoneFriends(v) {
+  if (!v || typeof v !== 'object' || !Array.isArray(v.met)) return;
+  shopState();
+  let changed = false;
+  for (const id of v.met) if (typeof id === 'string' && meetFriend(id, 'phone', { quiet: true, noSync: true })) changed = true;
+  const c = typeof v.companion === 'string' ? v.companion : '';
+  if ((c === '' || friendMet(c)) && c !== history.friends.companion) { history.friends.companion = c; changed = true; }
+  const mine = friendsSync().met;
+  if (mine.some((id) => !v.met.includes(id)) && phoneSync) setTimeout(() => phoneSync.noteLocalChange(['friends']), 0); // the phone gets ours too
+  if (changed) saveFriendsAndShop('friends from the phone');
+}
+// Accessories / drinks / toys still in the shop
+const shopLocked = (kind, ref) => !!SHOP_BY_ID[`${kind}:${ref}`] && !ownsRef(kind, ref);
+function shopRules(picked) {
+  if (typeof picked.drink === 'string' && shopLocked('drink', picked.drink)) {
+    log(`drink ${picked.drink} is still in the shop`);
+    delete picked.drink;
+  }
+}
+// what is locked, for Customize / Settings (+ how to get it)
+const shopLocks = () => SHOP_ITEMS.filter((i) => i.kind !== 'friend').map((i) => ({ id: i.ref, kind: i.kind === 'acc' ? 'accessory' : i.kind, label: i.label, unlocked: owns(i.id), shop: true, price: i.price, need: `🐟 ${i.price} in the Shop` }));
+
+function openShop(source) {
+  if (shopWin && !shopWin.isDestroyed()) {
+    bringToFront(shopWin, 'opened again');
+    return shopWin;
+  }
+  shopWin = new BrowserWindow({
+    width: 520,
+    height: 640,
+    useContentSize: true,
+    show: false,
+    resizable: true,
+    minWidth: 420,
+    minHeight: 420,
+    maximizable: false,
+    fullscreenable: false,
+    title: 'Shop',
+    icon: asset('tray.png'),
+    backgroundColor: '#fff6ea',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'shop-preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+    },
+  });
+  shopWin.setMenu(null);
+  themeOnLoad(shopWin);
+  const wc = shopWin.webContents;
+  wc.on('will-navigate', (e) => e.preventDefault());
+  wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+  shopWin.once('ready-to-show', () => (SELFTEST ? shopWin.showInactive() : bringToFront(shopWin, 'opened')));
+  shopWin.on('closed', () => { shopWin = null; });
+  shopWin.loadFile(path.join(__dirname, 'shop.html'));
+  log(`shop window opened (${source})`);
+  return shopWin;
+}
+
 // Mood (Stage 9): today's drinks against the time of day, over her waking hours (end of
 // quiet hours -> start of quiet hours; 08:00-22:00 without quiet hours). 'happy' = on
 // track or goal reached, 'sad' = well behind (>= 2 drinks and >= 35 % of the goal),
@@ -1738,7 +1924,7 @@ function seasonalMenu() {
 // it; clicks go through to her game / apps except over the toy or the cat (the page asks
 // via 'play:hover'). Ends after 3 min, "Stop playing", Esc (once she clicked into it), or
 // when a reminder / alarm / party starts; the desktop cat comes back where she ended up.
-const PLAY_TOYS = [['ball', 'Ball'], ['fish', 'Fish on a stick'], ['yarn', 'Yarn ball'], ['mouse', 'Toy mouse']];
+const PLAY_TOYS = [['ball', 'Ball'], ['fish', 'Fish on a stick'], ['yarn', 'Yarn ball'], ['mouse', 'Toy mouse'], ['laser', 'Laser pointer']];
 let PLAY_MS = 3 * 60000;
 let playWin = null;
 let playTimer = null;
@@ -1768,6 +1954,12 @@ const catCanvasLeft = () => Math.round((WIN_W - CatSprites.CANVAS.cols * setting
 function startPlay(toy, source) {
   stopKneading('play');
   if (!PLAY_TOYS.some(([id]) => id === toy)) toy = 'ball';
+  if (shopLocked('toy', toy)) { // the laser pointer is in the Shop
+    log(`play: ${toy} is still in the shop`);
+    if (win && !win.isDestroyed() && win.isVisible()) win.webContents.send('bubble-intro', { text: '🔴 The laser pointer is in the Shop 🛍️', kind: 'unlock' });
+    openShop('play menu');
+    return false;
+  }
   if (playWin) {
     log(`play: switching toy to ${toy}`);
     stopPlay('new toy', { keepTray: true });
@@ -1878,7 +2070,7 @@ async function stopPlay(reason, opts = {}) {
 const playing = () => !!playWin;
 function playMenu(source) {
   if (playing()) return { label: 'Stop playing', click: () => stopPlay('menu') };
-  return { label: 'Play', submenu: PLAY_TOYS.map(([id, label]) => ({ label, click: () => startPlay(id, source) })) };
+  return { label: 'Play', submenu: PLAY_TOYS.map(([id, label]) => ({ label: shopLocked('toy', id) ? `${label} 🔒` : label, click: () => startPlay(id, source) })) };
 }
 
 // --- Party (Stage 5) -----------------------------------------------------------
@@ -1892,7 +2084,7 @@ let partyActive = null; // { source, until }
 let partyTimer = null;
 // The hat wins over head items only DURING the party; afterwards (until midnight) she keeps
 // it on unless she wears something on her head herself (a crown, a seasonal hat).
-const HEAD_ITEMS = ['crown', 'goldcrown', 'flowercrown'];
+const HEAD_ITEMS = ['crown', 'goldcrown', 'flowercrown', 'beanie', 'antlers', 'headphones'];
 function wearsHeadItem() {
   const worn = wornAccessories(settings.accessories);
   if (HEAD_ITEMS.some((id) => worn[id] && worn[id].on)) return true;
@@ -2108,8 +2300,9 @@ function initPhoneSync() {
       name: () => `${settings.catName} on ${require('os').hostname()}`.slice(0, 40),
       snapshot: phoneSyncSnapshot,
       applySettings: (partial) => {
-        const { cat, ...rest } = partial;
+        const { cat, friends, ...rest } = partial;
         if (cat) applyPhoneCat(cat);
+        if (friends) applyPhoneFriends(friends);
         if (Object.keys(rest).length) applySettings(rest);
       },
       applyCups: addCupsFromPhone,
@@ -2149,7 +2342,7 @@ const phoneSyncInfo = () => (phoneSync ? { available: true, enabled: settings.ph
 function phoneSyncSnapshot() {
   checkDayRollover();
   const out = {};
-  for (const k of require('./sync.js').SYNC_FIELDS) out[k] = k === 'cat' ? phoneCat() : settings[k];
+  for (const k of require('./sync.js').SYNC_FIELDS) out[k] = k === 'cat' ? phoneCat() : k === 'friends' ? friendsSync() : settings[k];
   const totals = {};
   const goals = {};
   const today = todayKey();
@@ -2185,6 +2378,12 @@ function applyPhoneCat(cat) {
   }
   // a look changed on the phone unlocks it (a locked look ignores colour changes)
   if (['preset', 'colors', 'pattern', 'earStyle', 'fluffy', 'tufts'].some((k) => k in partial)) partial.lookLocked = false;
+  // an item from the phone's shop that she wears now: it was bought there (no treats here)
+  if (partial.accessories && typeof partial.accessories === 'object') {
+    for (const [aid, a] of Object.entries(partial.accessories)) {
+      if (a && a.on === true && shopLocked('acc', aid)) { shopState().shop.bought[`acc:${aid}`] = `phone:${todayKey()}`; writeJsonSafe(historyFile(), history); log(`shop: ${aid} came from the phone`); }
+    }
+  }
   if (!Object.keys(partial).length) return;
   log(`phone edited cat ${id}: ${Object.keys(partial).join(', ')}`);
   updateCat(id, partial);
@@ -2689,7 +2888,7 @@ function behaviorTick() {
 
 // --- Cat life (Stage 7) --------------------------------------------------------------
 // Idle moves every 30-120 s while she is awake and sitting.
-const IDLE_ANIMS = ['stretch', 'scratch', 'yawn', 'groom', 'look', 'tailcurl'];
+const IDLE_ANIMS = ['stretch', 'scratch', 'yawn', 'groom', 'look', 'tailcurl', 'loaf', 'wave'];
 const IDLE_MIN_MS = 30000;
 const IDLE_MAX_MS = 120000;
 
@@ -2833,6 +3032,7 @@ const currentLook = () => ({
   spotColors: { ...CatSprites.SPOT_DEFAULT_COLORS, ...settings.sleepSpotColors },
   accessories: wornAccessories(settings.accessories), // Stage 8 (locked Stage 10 items stay off)
   kitten: kittenLook(), // Stage 10
+  friend: companionNow(), // her friend (Shop), drawn where the kitten would be
   seasonal: seasonalNow(),
   catName: settings.catName, // for the name tag
 });
@@ -2918,9 +3118,14 @@ function showCat() {
   if (!win || win.isDestroyed()) return;
   if (playing()) { stopPlay('show cat'); return; }
   if (behavior.state !== 'sleeping') reclamp();
+  const wasHidden = !win.isVisible();
   win.showInactive();
   win.setAlwaysOnTop(true, 'floating');
   markActive('shown');
+  // back on screen: a little wave hello (not while asleep / busy; the selftest checks poses itself)
+  if (wasHidden && !SELFTEST && behavior.state !== 'sleeping' && !nagging && !activeAlarm && !partyActive) {
+    setTimeout(() => { if (win && !win.isDestroyed() && win.isVisible()) sendAnim('wave'); }, 500);
+  }
 }
 
 function hideCat(source) {
@@ -3065,7 +3270,7 @@ function themeOnLoad(w) {
   w.webContents.on('dom-ready', () => sendTheme(w));
 }
 function broadcastTheme() {
-  for (const w of [settingsWin, customizeWin, infoWin, notesWin, menuWin, feedbackWin, statsWin]) sendTheme(w);
+  for (const w of [settingsWin, customizeWin, infoWin, notesWin, menuWin, feedbackWin, statsWin, shopWin]) sendTheme(w);
 }
 
 function openSettings() {
@@ -3648,6 +3853,7 @@ function buildContextMenu() {
     { label: 'Customize cat…', click: () => openCustomize() },
     { label: 'Settings…', click: () => openSettings() },
     { label: 'Stats…', click: () => openStats('menu') },
+    { label: 'Shop & friends…', click: () => openShop('menu') },
     { type: 'separator' },
     ...versionMenuItems('menu'),
     { type: 'separator' },
@@ -3658,10 +3864,80 @@ function buildContextMenu() {
 }
 
 // --- Tray ---------------------------------------------------------------------
+// The tray cat wears today's count as a little badge (bottom right): blue while drinking,
+// green once the goal is reached. Pixel digits (3x5), whole pixels only.
+const TRAY_DIGITS = {
+  0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'], 2: ['111', '001', '111', '100', '111'],
+  3: ['111', '001', '111', '001', '111'], 4: ['101', '101', '111', '001', '001'], 5: ['111', '100', '111', '001', '111'],
+  6: ['111', '100', '111', '101', '111'], 7: ['111', '001', '010', '010', '010'], 8: ['111', '101', '111', '101', '111'],
+  9: ['111', '101', '111', '001', '111'],
+};
+let trayIconKey = '';
+let trayBaseImage = null;
+
+// BGRA pixels of the cat + badge. Pure (selftest checks it): base = { width, height, data }.
+function trayBadgePixels(base, cups, done) {
+  const W = base.width;
+  const H = base.height;
+  const data = Buffer.from(base.data);
+  const text = String(Math.max(0, Math.min(99, cups)));
+  const s = Math.max(1, Math.floor(W / 16)); // one digit pixel
+  const tw = text.length * 3 * s + (text.length - 1) * s;
+  const bw = tw + 4; // 1 px outline + 1 px padding each side
+  const bh = 5 * s + 4;
+  const x0 = W - bw;
+  const y0 = H - bh;
+  const put = (x, y, [r, g, b]) => {
+    if (x < 0 || y < 0 || x >= W || y >= H) return;
+    const o = (y * W + x) * 4;
+    data[o] = b; data[o + 1] = g; data[o + 2] = r; data[o + 3] = 255;
+  };
+  const fill = done ? [58, 168, 86] : [47, 143, 216];
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+    const edge = x === 0 || y === 0 || x === bw - 1 || y === bh - 1;
+    const corner = (x === 0 || x === bw - 1) && (y === 0 || y === bh - 1);
+    if (!corner) put(x0 + x, y0 + y, edge ? [29, 43, 58] : fill);
+  }
+  [...text].forEach((ch, i) => {
+    TRAY_DIGITS[ch].forEach((row, ry) => [...row].forEach((on, rx) => {
+      if (on !== '1') return;
+      for (let yy = 0; yy < s; yy++) for (let xx = 0; xx < s; xx++) put(x0 + 2 + i * 4 * s + rx * s + xx, y0 + 2 + ry * s + yy, [255, 255, 255]);
+    }));
+  });
+  return { width: W, height: H, data, badge: { x: x0, y: y0, w: bw, h: bh } };
+}
+
+function trayImage() {
+  if (!trayBaseImage) {
+    trayBaseImage = nativeImage.createFromBuffer(fs.readFileSync(asset('tray.png')), { scaleFactor: 2 });
+    if (trayBaseImage.isEmpty()) trayBaseImage = nativeImage.createFromPath(asset('cat_pixel.png'));
+  }
+  if (settings.trayBadge === false) return trayBaseImage;
+  try {
+    const scale = 2;
+    const { width, height } = trayBaseImage.getSize(scale);
+    const data = trayBaseImage.toBitmap({ scaleFactor: scale });
+    if (!width || data.length !== width * height * 4) return trayBaseImage;
+    const out = trayBadgePixels({ width, height, data }, day.cups, day.cups >= settings.goalCups);
+    return nativeImage.createFromBitmap(out.data, { width, height, scaleFactor: scale });
+  } catch (err) {
+    log('tray badge failed (plain icon)', err);
+    return trayBaseImage;
+  }
+}
+
+// Redraws the tray icon when the count, the goal or the badge setting changed.
+function updateTrayIcon() {
+  if (!tray || tray.isDestroyed()) return;
+  const key = `${day.cups}|${settings.goalCups}|${settings.trayBadge !== false}`;
+  if (key === trayIconKey) return;
+  trayIconKey = key;
+  tray.setImage(trayImage());
+}
+
 function createTray() {
-  let img = nativeImage.createFromBuffer(fs.readFileSync(asset('tray.png')), { scaleFactor: 2 });
-  if (img.isEmpty()) img = nativeImage.createFromPath(asset('cat_pixel.png'));
-  tray = new Tray(img);
+  trayIconKey = `${day.cups}|${settings.goalCups}|${settings.trayBadge !== false}`;
+  tray = new Tray(trayImage());
   tray.on('click', () => (playing() ? stopPlay('tray') : win && win.isVisible() ? hideCat('tray') : showCat()));
   // our own themed menu (the native one can't take colours)
   tray.on('right-click', () => {
@@ -3679,6 +3955,7 @@ function updateTrayMenu() {
   lastTrayMenu = menuModel([
     ...updateMenuItems(),
     ...catHeaderItems('tray'),
+    { label: `💧 ${day.cups} / ${settings.goalCups} ${drinkWord()} today${day.cups >= settings.goalCups ? ' 🎉' : ''}`, enabled: false },
     { label: streakLine(), enabled: false },
     { type: 'separator' },
     { label: visible ? 'Hide cat' : 'Show cat', click: () => (visible ? hideCat('tray') : showCat()) },
@@ -3694,6 +3971,7 @@ function updateTrayMenu() {
     { label: 'Customize cat…', click: () => openCustomize() },
     { label: 'Settings…', click: () => openSettings() },
     { label: 'Stats…', click: () => openStats('tray') },
+    { label: 'Shop & friends…', click: () => openShop('tray') },
     { type: 'separator' },
     ...versionMenuItems('tray'),
     { type: 'separator' },
@@ -3975,6 +4253,13 @@ function registerIpc() {
     return true;
   });
   ipcMain.handle('stats:get', () => statsData());
+  ipcMain.handle('shop:get', () => shopData());
+  ipcMain.handle('shop:buy', (_e, id) => { const r = buyItem(String(id), 'shop'); return { ...r, data: shopData() }; });
+  ipcMain.handle('shop:companion', (_e, id) => { setCompanion(typeof id === 'string' ? id : '', 'shop'); return shopData(); });
+  ipcMain.on('shop:say', (_e, id) => { // a tap on a friend in the shop: she says something on the desktop
+    const f = Friends.FRIENDS[String(id)];
+    if (f && friendMet(String(id)) && win && !win.isDestroyed() && win.isVisible()) win.webContents.send('bubble-intro', { text: f.lines[Math.floor(Math.random() * f.lines.length)], kind: 'friend' });
+  });
   ipcMain.handle('feedback:get', () => feedbackInfo());
   ipcMain.handle('feedback:send', async (e, msg) => {
     if (!feedbackWin || feedbackWin.isDestroyed() || e.sender !== feedbackWin.webContents || !msg || typeof msg !== 'object') return { ok: false, error: 'Not allowed' };
@@ -4033,7 +4318,7 @@ function registerIpc() {
   // bringToFront). Her click gives this process the right to take the foreground.
   ipcMain.on('window:claim-focus', (e) => {
     const w = BrowserWindow.fromWebContents(e.sender);
-    if (w && [settingsWin, customizeWin, notesWin, feedbackWin, statsWin].includes(w)) bringToFront(w, 'clicked while unfocused');
+    if (w && [settingsWin, customizeWin, notesWin, feedbackWin, statsWin, shopWin].includes(w)) bringToFront(w, 'clicked while unfocused');
   });
   ipcMain.on('report', (_e, type, data) => {
     log(`renderer: ${type}`, data === undefined ? '' : data);
@@ -4210,6 +4495,8 @@ async function runSelftest() {
     record('Stage 4: chirp off -> no chirp (still a pet)', petsOf().today === petsC + 4 && !reports.some((r) => r.type === 'chirp'));
 
     // 0b. Stage 5: party on reaching the goal (shortened to 2.5 s here)
+    // (no seasonal outfit: in December the Santa hat would rightly replace the party hat)
+    applySettings({ seasonalOutfits: false });
     PARTY_MS = 2500;
     day.partyShownDate = '';
     pushState();
@@ -4272,14 +4559,14 @@ async function runSelftest() {
       record('Stage 7: eyes follow the mouse (left / right / straight on), off in Settings', left === -1 && right === 1 && mid === 0 && off === 0, `${left} ${right} ${mid} off=${off}`);
       // the new idle moves play without errors
       const played = [];
-      for (const name of ['yawn', 'groom', 'look', 'tailcurl']) {
+      for (const name of ['yawn', 'groom', 'look', 'tailcurl', 'loaf', 'wave']) {
         clearReports();
         sendAnim(name);
         const a = await waitFor((r) => r.type === 'anim' && r.data.name === name, 2000);
         if (a) played.push(name);
-        await sleep(name === 'groom' ? 2900 : name === 'tailcurl' ? 2900 : 2000);
+        await sleep(name === 'groom' ? 2900 : name === 'tailcurl' ? 2900 : name === 'loaf' ? 6100 : 2000);
       }
-      record('Stage 7: idle moves yawn / groom / look around / tail curl play', played.length === 4, played.join(','));
+      record('Stage 7: idle moves yawn / groom / look around / tail curl / loaf / wave play', played.length === 6, played.join(','));
       // never during a party (or a reminder / alarm)
       partyActive = { source: 'selftest', until: Date.now() + 5000 };
       behavior.nextIdleAnimAt = 0;
@@ -4456,8 +4743,9 @@ async function runSelftest() {
       const prim = screen.getPrimaryDisplay().workArea;
       fakeCursor = { x: prim.x + Math.round(prim.width / 2), y: prim.y + Math.round(prim.height / 2) };
       const b0 = win.getBounds();
+      shopState().shop.bought['toy:laser'] = todayKey(); // the laser pointer is a Shop item (the Shop tests come later)
       const playItem = buildContextMenu().items.find((i) => i.label === 'Play');
-      record('Stage 6: menu "Play" with Ball, Fish on a stick, Yarn ball, Toy mouse', !!playItem && playItem.submenu.items.map((i) => i.label).join('|') === 'Ball|Fish on a stick|Yarn ball|Toy mouse');
+      record('Stage 6: menu "Play" with Ball, Fish on a stick, Yarn ball, Toy mouse, Laser pointer', !!playItem && playItem.submenu.items.map((i) => i.label).join('|') === 'Ball|Fish on a stick|Yarn ball|Toy mouse|Laser pointer');
       const pj = (code) => (playWin ? playWin.webContents.executeJavaScript(code) : Promise.resolve(null));
       clearReports();
       playItem.submenu.items[0].click();
@@ -4520,6 +4808,18 @@ async function runSelftest() {
       const m1 = await pj('window.__playDebug.toy()');
       record('Stage 6: fish dangles under the pointer, yarn leaves a thread, the toy mouse runs from the pointer', fishOk && !!yt && yt.trail > 3 && !!m1 && m1.x > m0.x + 20,
         `fish=${JSON.stringify(ft)} yarnTrail=${yt && yt.trail} mouse ${m0 && Math.round(m0.x)} -> ${m1 && Math.round(m1.x)}`);
+      // the laser dot sits on the floor under the pointer, and dances by itself once the pointer rests
+      clearReports();
+      startPlay('laser', 'selftest');
+      await waitFor((r) => r.type === 'play:ready' && r.data.toy === 'laser', 8000);
+      const lx = Math.round(area.width / 3);
+      await pj(`window.__playDebug.pointerAt(${lx}, 200)`);
+      await sleep(700);
+      const l1 = await pj('window.__playDebug.toy()');
+      await sleep(3500);
+      const l2 = await pj('window.__playDebug.toy()');
+      record('Play: the laser dot follows the pointer along the floor, then dances by itself', !!l1 && Math.abs(l1.x - lx) < 30 && l1.y > area.height - 120 && !!l2 && Math.abs(l2.x - lx) > 40,
+        `laser ${JSON.stringify(l1)} -> ${JSON.stringify(l2)}`);
       // a reminder ends play: she comes back to show it
       clearReports();
       fireReminder('test');
@@ -4614,8 +4914,8 @@ async function runSelftest() {
       await sleep(900);
       const after = currentLook().seasonal;
       SEASON_PREVIEW_MS = 10000;
-      applySettings({ seasonalOutfits: true, accessories: {} });
-      record('Stage 8: seasonal outfits: off in settings, a menu preview shows one for a moment', off === null && during === 'witch' && after === null && !!sm && sm.submenu.items.length === 6, `${off} ${during} ${after}`);
+      applySettings({ seasonalOutfits: false, accessories: {} }); // stays off: the party-hat checks below don't depend on the date
+      record('Stage 8: seasonal outfits: off in settings, a menu preview shows one for a moment', off === null && during === 'witch' && after === null && !!sm && sm.submenu.items.length === 1 + 1 + CatSprites.SEASONAL_IDS.length, `${off} ${during} ${after}`);
     }
 
     // 0g. Stage 10: unlockables, treats, kneading, the kitten
@@ -4735,6 +5035,65 @@ async function runSelftest() {
       const bowUnderHat = CatSprites.accessoryCells('sit', 'sit', 1, null, { accessories: { bow: { on: true } }, hat: true }).cells.length > 0;
       record('Stage 8/10: after the party her crown shows instead of the party hat; during it the hat wins; the bow always shows', crownAfterParty && hatDuringParty && hatWithoutCrown && bowUnderHat,
         `after=${crownAfterParty} during=${hatDuringParty} plain=${hatWithoutCrown} bow=${bowUnderHat}`);
+
+      // Shop + friends: treats come from her history; buying unlocks; locked things stay off
+      {
+        const S = shopState();
+        S.shop.bought = {};
+        S.friends = { met: {}, companion: '' };
+        const before = history.bestStreak;
+        const manual = nonNegInt(S.shop.archived) + Object.values(history.days).reduce((a, d) => a + Math.min(d.cups, d.goal) + (d.cups >= d.goal ? 5 : 0), 0)
+          + Object.entries(SHOP_MILESTONES).reduce((a, [n, v]) => a + (Math.max(history.bestStreak, streak()) >= Number(n) ? v : 0), 0);
+        const earnedOk = treatsEarned() === manual && treatsLeft() === manual;
+        // not enough treats: nothing happens
+        S.shop.archived = 0;
+        const poor = treatsLeft() < 150 ? buyItem('friend:fatbirb', 'selftest') : { ok: false, why: 'treats' };
+        S.shop.archived = 1000; // pocket money for the test
+        applySettings({ accessories: { antlers: { on: true } }, drink: 'cocoa' });
+        const lockedOff = currentLook().accessories.antlers && currentLook().accessories.antlers.on === false && settings.drink !== 'cocoa';
+        const b1 = buyItem('acc:antlers', 'selftest');
+        const b2 = buyItem('drink:cocoa', 'selftest');
+        applySettings({ accessories: { antlers: { on: true } }, drink: 'cocoa' });
+        const nowOn = currentLook().accessories.antlers.on === true && settings.drink === 'cocoa';
+        const again = buyItem('acc:antlers', 'selftest');
+        const spentOk = treatsLeft() === treatsEarned() - 26 - 15;
+        record('Shop: treats from her history, buying unlocks (antlers + hot cocoa), locked things stay off, no buying twice',
+          earnedOk && !poor.ok && poor.why === 'treats' && lockedOff && b1.ok && b2.ok && nowOn && !again.ok && spentOk,
+          `earned=${earnedOk} poor=${JSON.stringify(poor)} lockedOff=${lockedOff} b1=${b1.ok} b2=${b2.ok} on=${nowOn} again=${again.why} spent=${spentOk}`);
+        applySettings({ accessories: {}, drink: 'bowl' });
+        // a friend: bought -> on the desktop next to her (drawn where the kitten would be)
+        const bf = buyItem('friend:capybara', 'selftest');
+        await sleep(500);
+        const drawnFriend = await win.webContents.executeJavaScript('window.__friend');
+        record('Friends: a bought capybara moves in and sits next to her on the desktop', bf.ok && friendMet('capybara') && companionNow() === 'capybara'
+          && currentLook().friend === 'capybara' && !!drawnFriend && drawnFriend.id === 'capybara', JSON.stringify(drawnFriend));
+        // from the phone: merged, never lost; the phone's companion choice wins when she has met it
+        applyPhoneFriends({ met: ['chinchilla'], companion: 'chinchilla' });
+        const fs1 = friendsSync();
+        applyPhoneFriends({ met: [], companion: 'fatbirb' }); // an unknown companion is ignored, nobody is forgotten
+        const fs2 = friendsSync();
+        record('Friends: phone sync merges friends both ways (union) and takes her choice of companion', fs1.met.join() === 'capybara,chinchilla' && fs1.companion === 'chinchilla'
+          && fs2.met.join() === 'capybara,chinchilla' && fs2.companion === 'chinchilla' && phoneSyncSnapshot().settings.friends.met.length === 2, `${JSON.stringify(fs1)} ${JSON.stringify(fs2)}`);
+        // the cockatiel after a 7-day streak
+        history.bestStreak = 7;
+        checkFriends('selftest');
+        const cockatiel = friendMet('cockatiel');
+        history.bestStreak = before;
+        // the Shop window lists them
+        const sw = openShop('selftest');
+        await waitFor((r) => r.type === 'shop:ready', 5000);
+        await sleep(300);
+        const ui = await sw.webContents.executeJavaScript(`({ friends: document.querySelectorAll('#friends .card').length, items: document.querySelectorAll('#items .card').length, treats: document.getElementById('treats').textContent, home: document.querySelector('#friends .card.home') && document.querySelector('#friends .card.home').dataset.id })`);
+        try { fs.writeFileSync(path.join(LOG_DIR, 'selftest-shop.png'), (await sw.webContents.capturePage()).toPNG()); } catch (_) { /* screenshot is optional */ }
+        sw.close();
+        record('Shop: the cockatiel moves in after a 7-day streak; the Shop window shows 4 friends + 7 items and the treats', cockatiel && ui.friends === 4 && ui.items === 7
+          && ui.treats === String(treatsLeft()) && ui.home === 'friend:chinchilla', JSON.stringify(ui));
+        S.shop.archived = 0;
+        S.shop.bought = {};
+        S.friends = { met: {}, companion: '' };
+        writeJsonSafe(historyFile(), history);
+        lookChanged('selftest');
+      }
       day.partyShownDate = '';
       KNEAD_CHANCE = 0; // no surprise kneading during the later pose / petting checks
       await sleep(3500);
@@ -5588,6 +5947,21 @@ async function runSelftest() {
         && second.label === 'In loving memory of Gargorl' && second.enabled, `${first.label} / ${second.label}`);
       pushState();
       record('tray tooltip "In loving memory of Gargorl ♀"', trayTipText.split('\n')[0] === 'In loving memory of Gargorl ♀', JSON.stringify(trayTipText));
+      {
+        // the tray cat shows today's count: a badge in the bottom-right corner, the rest untouched
+        const px = (o, x, y) => { const i = (y * o.width + x) * 4; return [o.data[i + 2], o.data[i + 1], o.data[i], o.data[i + 3]]; };
+        const blank = { width: 32, height: 32, data: Buffer.alloc(32 * 32 * 4) };
+        const a = trayBadgePixels(blank, 7, false);
+        const b = trayBadgePixels(blank, 123, true);
+        const whites = (o) => { let n = 0; for (let y = o.badge.y; y < 32; y++) for (let x = o.badge.x; x < 32; x++) if (px(o, x, y).join() === '255,255,255,255') n++; return n; };
+        record('tray badge: count in the bottom-right corner, blue -> green at the goal, capped at 99',
+          a.badge.x + a.badge.w === 32 && a.badge.y + a.badge.h === 32 && px(a, 0, 0)[3] === 0 && blank.data.every((v) => v === 0)
+          && px(a, a.badge.x + 1, a.badge.y + 1).join() === '47,143,216,255' && px(b, b.badge.x + 1, b.badge.y + 1).join() === '58,168,86,255'
+          && whites(a) === 7 * 4 && b.badge.w > a.badge.w && whites(b) === (12 + 12) * 4,
+          JSON.stringify({ a: a.badge, b: b.badge, wa: whites(a), wb: whites(b) }));
+        const tl = (updateTrayMenu(), lastTrayMenu.items.map((i) => i.label));
+        record('tray menu: today\'s drinks line', tl.some((l) => /^💧 \d+ \/ \d+ .+ today/.test(l)), tl.slice(0, 5).join(' | '));
+      }
 
       // Rename: menu/tray follow; the line keeps its text until edited
       applySettings({ catName: 'Mochi' });
