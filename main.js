@@ -4816,10 +4816,15 @@ async function runSelftest() {
       await pj(`window.__playDebug.pointerAt(${lx}, 200)`);
       await sleep(700);
       const l1 = await pj('window.__playDebug.toy()');
-      await sleep(3500);
-      const l2 = await pj('window.__playDebug.toy()');
-      record('Play: the laser dot follows the pointer along the floor, then dances by itself', !!l1 && Math.abs(l1.x - lx) < 30 && l1.y > area.height - 120 && !!l2 && Math.abs(l2.x - lx) > 40,
-        `laser ${JSON.stringify(l1)} -> ${JSON.stringify(l2)}`);
+      await sleep(2200); // the pointer rests: it starts dancing by itself (sampled: a random target can land near the start)
+      let far = 0;
+      for (let i = 0; i < 12; i++) {
+        const t = await pj('window.__playDebug.toy()');
+        if (t) far = Math.max(far, Math.abs(t.x - lx));
+        await sleep(300);
+      }
+      record('Play: the laser dot follows the pointer along the floor, then dances by itself', !!l1 && Math.abs(l1.x - lx) < 30 && l1.y > area.height - 120 && far > 40,
+        `laser ${JSON.stringify(l1)}, farthest ${Math.round(far)} px`);
       // a reminder ends play: she comes back to show it
       clearReports();
       fireReminder('test');

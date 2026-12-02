@@ -22,7 +22,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 11
-        versionName = "1.3.0"
+        versionName = "1.3.1"
     }
 
     // Release key: WATERCAT_KEYSTORE (path to the .p12), WATERCAT_KEYSTORE_PASSWORD and

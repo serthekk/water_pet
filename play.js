@@ -159,7 +159,11 @@
         if (laser.tx < 0 || Math.abs(laser.tx - toy.x) < 4 || toy.wander-- <= 0) {
           toy.wander = 25 + Math.floor(Math.random() * 45);
           const c = cat.box ? cat.box.x + cat.box.w / 2 : W / 2;
-          laser.tx = Math.max(toy.w, Math.min(W - toy.w, c + (Math.random() < 0.5 ? -1 : 1) * (120 + Math.random() * 380)));
+          for (let i = 0; i < 6; i++) { // a real dart: at least 150 px from where it is now
+            laser.tx = Math.max(toy.w, Math.min(W - toy.w, c + (Math.random() < 0.5 ? -1 : 1) * (120 + Math.random() * 380)));
+            if (Math.abs(laser.tx - toy.x) >= 150) break;
+          }
+          if (Math.abs(laser.tx - toy.x) < 150) laser.tx = toy.x < W / 2 ? Math.min(W - toy.w, toy.x + 200) : Math.max(toy.w, toy.x - 200);
         }
       } else laser.tx = pointer.x;
       toy.vx = (laser.tx - toy.x) * (auto ? 0.18 : 0.6); // a laser is fast
